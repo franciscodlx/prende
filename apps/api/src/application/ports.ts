@@ -47,6 +47,8 @@ export interface PurchaseRepository {
   listSettledBetween(from: Date, to: Date): Purchase[];
   /** Compras abiertas en una estación desde cierto momento (tope anti-abuso). */
   countSince(stationId: string, since: Date): number;
+  /** Cobros por notificación enviados a un mismo celular (por su huella) desde cierto momento. */
+  countPushToPhoneSince(phoneKey: string, since: Date): number;
 }
 
 export interface ActivationRepository {
@@ -153,6 +155,14 @@ export interface NotificationReader {
 }
 
 // ── Máquinas ─────────────────────────────────────────────────────────────────
+
+/**
+ * Huella opaca de un celular: la misma para el mismo número, irreversible sin el secreto del
+ * servidor. Permite topar cobros por celular sin guardar el número completo (iteración 8).
+ */
+export interface PhoneFingerprint {
+  of(digits: string): string;
+}
 
 /** Credencial por estación: una máquina robada o clonada solo puede hablar por la suya. */
 export interface DeviceAuth {

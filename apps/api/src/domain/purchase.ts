@@ -29,6 +29,11 @@ export interface PurchaseSnapshot {
   providerRef: ProviderRef;
   qrString: string | null;
   phoneMasked: string | null;
+  /**
+   * Huella opaca del celular (HMAC con secreto del servidor), solo para el tope anti-acoso de cobros
+   * por notificación. No se puede revertir al número. Ausente en compras anteriores a la iteración 8.
+   */
+  phoneKey?: string | null;
   /** Si es una recarga de tiempo, la activación que extiende. */
   extendsActivationId: string | null;
   status: PurchaseStatus;
@@ -53,6 +58,7 @@ export interface OpenPurchase {
   providerRef: ProviderRef;
   qrString: string | null;
   phoneMasked: string | null;
+  phoneKey?: string | null;
   extendsActivationId: string | null;
   createdAt: Date;
   expiresAt: Date;
@@ -82,6 +88,7 @@ export class Purchase {
       providerRef: { ...p.providerRef },
       qrString: p.qrString,
       phoneMasked: p.phoneMasked,
+      phoneKey: p.phoneKey ?? null,
       extendsActivationId: p.extendsActivationId,
       status: 'AWAITING_PAYMENT',
       paidCents: 0,

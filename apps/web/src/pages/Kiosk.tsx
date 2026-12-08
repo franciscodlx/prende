@@ -83,6 +83,8 @@ export function Kiosk({ stationId }: { stationId: string }) {
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : 'No pudimos generar el cobro. Intenta de nuevo.';
+      // Tope por celular (ADR 0013): el QR sigue disponible, así que se ofrece de inmediato.
+      if (err instanceof ApiError && err.status === 429 && channel === 'push') setChannel('qr');
       setError(message);
       announce(message);
     } finally {

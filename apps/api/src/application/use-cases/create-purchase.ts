@@ -10,6 +10,7 @@ import type {
   DevicePresence,
   IdGenerator,
   PaymentGateway,
+  PhoneFingerprint,
   PurchaseRepository,
   StationCatalog,
 } from '../ports.js';
@@ -31,6 +32,12 @@ export interface CreatePurchaseConfig {
   requireOnlineDevice: boolean;
   /** Tope de cobros por estación y minuto: el kiosco es público y el push llega a celulares reales. */
   maxPurchasesPerMinute: number;
+  /**
+   * Tope de cobros por notificación a un MISMO celular en `phoneWindowMinutes`, sin importar la
+   * máquina: nadie usa Prende para bombardear la app del banco de otra persona (iteración 8).
+   */
+  maxPushPerPhone: number;
+  phoneWindowMinutes: number;
 }
 
 /** CoDi limita el concepto a 40 caracteres. */
@@ -58,6 +65,7 @@ export class CreatePurchase {
       config: CreatePurchaseConfig;
       /** Fila llena: no se cobra a quien tendría que esperar demasiado (iteración 7). */
       line?: Pick<StationLine, 'info'>;
+      phones: PhoneFingerprint;
     },
   ) {}
 
@@ -101,6 +109,18 @@ export class CreatePurchase {
     }
 
     const phone = input.channel === 'CODI_PUSH' ? MxPhone.parse(input.phone ?? '') : null;
+    const phoneKey = phone ? this.deps.phones.of(phone.digits) : null;
+    if (
+      phoneKey &&
+      purchases.countPushToPhoneSince(
+        phoneKey,
+        new Date(now.getTime() - config.phoneWindowMinutes * 60_000),
+      ) >= config.maxPushPerPhone
+    ) {
+      throw new TooManyRequestsError(
+        'Ya enviamos varios cobros a ese celular. Espera unos minutos o paga con el código QR.',
+      );
+    }
     const id = ids.newId();
     const numRef = ids.numericRef();
     const charge: CodiCharge = {
@@ -135,6 +155,7 @@ export class CreatePurchase {
       providerRef,
       qrString,
       phoneMasked: phone?.masked() ?? null,
+      phoneKey,
       extendsActivationId: input.extendsActivationId ?? null,
       createdAt: now,
       expiresAt: new Date(now.getTime() + config.expiresInSeconds * 1000),

@@ -1,5 +1,11 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Clock, DeviceAuth, DevicePresence, IdGenerator } from '../../application/ports.js';
+import type {
+  Clock,
+  DeviceAuth,
+  DevicePresence,
+  IdGenerator,
+  PhoneFingerprint,
+} from '../../application/ports.js';
 
 export const systemClock: Clock = { now: () => new Date() };
 
@@ -15,6 +21,15 @@ export const cryptoIds: IdGenerator = {
  * Sin tabla de credenciales: se deriva, se imprime una vez con `pnpm device:token <estación>` y
  * rotar DEVICE_SECRET invalida todos.
  */
+/** Huella del celular: HMAC con un dominio propio («prende-phone:») para no mezclarse con los tokens. */
+export class HmacPhoneFingerprint implements PhoneFingerprint {
+  constructor(private readonly secret: string) {}
+
+  of(digits: string): string {
+    return createHmac('sha256', this.secret).update(`prende-phone:${digits}`).digest('base64url');
+  }
+}
+
 export class HmacDeviceAuth implements DeviceAuth {
   constructor(private readonly secret: string) {
     if (secret.length < 16) throw new Error('DEVICE_SECRET debe tener al menos 16 caracteres');

@@ -45,6 +45,9 @@ export default defineConfig({
       WEB_DIST: '../web/dist',
       LOG_LEVEL: 'warn',
       MAX_PURCHASES_PER_MINUTE: '200',
+      // Todas las pruebas compran desde localhost y con el mismo celular: topes holgados (los prueba la API).
+      MAX_PURCHASES_PER_CLIENT_PER_MINUTE: '500',
+      MAX_PUSH_PER_PHONE: '500',
       // Las pruebas disparan la conciliación a mano (botón «Conciliar ahora»).
       RECONCILE_INTERVAL_SECONDS: '0',
     },

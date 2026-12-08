@@ -155,6 +155,15 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
    ADR 0012.
 
+8. ✅ **Anti-abuso** — nadie usa Prende para molestar a otros antes de cobrar en vivo:
+   - **tope por celular**: 3 cobros por notificación al mismo número en 10 min, aunque cambie de
+     máquina (así nadie bombardea la app del banco de otra persona). Se guarda una huella HMAC, nunca el
+     número;
+   - **tope por cliente** (la IP real tras Cloudflare): 10 cobros por minuto;
+   - **token del operador**: tras 10 intentos fallidos en 15 min, se bloquea un rato.
+
+   Al llegar al tope, el kiosco lo explica y cambia solo a pagar con QR. ADR 0013.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

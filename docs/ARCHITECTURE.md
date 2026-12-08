@@ -92,6 +92,15 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `GET /api/stations/:id` → `line { busy, freeAt, waiting, full }`; el recibo → `activation.line
 { position, startsAt }`. Fila llena (5) → `LINE_FULL`, sin cobrar. ADR 0012.
 
+## Anti-abuso (iteración 8)
+
+- Por celular: `CreatePurchase` cuenta los cobros por notificación con la misma huella
+  (`PhoneFingerprint`, HMAC `prende-phone:`) en `PHONE_WINDOW_MINUTES`; índice
+  `purchases_phone` sobre `json_extract(snapshot, '$.phoneKey')`.
+- Por cliente: `FixedWindowLimiter` en memoria (presentación) sobre `POST /api/purchases` y sobre los
+  fallos del token del operador. Clave: `CF-Connecting-IP` (la pone Cloudflare), si no, la IP de la
+  conexión. 429 con `Retry-After`. ADR 0013.
+
 ## Despliegue
 
 ```

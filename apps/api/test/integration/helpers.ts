@@ -27,6 +27,8 @@ export function boot(env: Record<string, string> = {}, clock?: { now(): Date }) 
     DEVICE_SECRET: 'secreto-de-maquinas-de-prueba',
     PUBLIC_BASE_URL: 'https://prende.test',
     RECONCILE_GRACE_SECONDS: '0',
+    // Todas las pruebas compran desde 127.0.0.1: el tope por cliente se prueba aparte.
+    MAX_PURCHASES_PER_CLIENT_PER_MINUTE: '1000',
     ...env,
   });
   const holder: { app?: Express } = {};

@@ -89,6 +89,8 @@ const MIGRATIONS: readonly string[] = [
      position INTEGER NOT NULL,
      updated_at TEXT NOT NULL
    );`,
+  // Iteración 8: tope de cobros por notificación a un mismo celular (por su huella, nunca el número).
+  `CREATE INDEX purchases_phone ON purchases(json_extract(snapshot, '$.phoneKey'), created_at);`,
 ];
 
 export function openDatabase(path: string): Db {
@@ -194,6 +196,16 @@ export class SqlitePurchaseRepository implements PurchaseRepository {
     const row = this.db
       .prepare('SELECT COUNT(*) AS n FROM purchases WHERE station_id = ? AND created_at >= ?')
       .get(stationId, since.toISOString()) as { n: number };
+    return row.n;
+  }
+
+  countPushToPhoneSince(phoneKey: string, since: Date): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM purchases
+         WHERE json_extract(snapshot, '$.phoneKey') = ? AND created_at >= ?`,
+      )
+      .get(phoneKey, since.toISOString()) as { n: number };
     return row.n;
   }
 }

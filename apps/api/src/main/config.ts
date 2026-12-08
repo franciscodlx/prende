@@ -20,6 +20,11 @@ const schema = z
     PAYMENT_EXPIRATION_SECONDS: z.coerce.number().int().min(360).default(600),
     REQUIRE_ONLINE_DEVICE: boolish.default(true),
     MAX_PURCHASES_PER_MINUTE: z.coerce.number().int().min(1).default(12),
+    // Anti-abuso (iteración 8, ADR 0013).
+    MAX_PURCHASES_PER_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    MAX_PUSH_PER_PHONE: z.coerce.number().int().min(1).default(3),
+    PHONE_WINDOW_MINUTES: z.coerce.number().int().min(1).default(10),
+    MAX_ADMIN_FAILURES: z.coerce.number().int().min(1).default(10),
     // 0 desactiva la conciliación periódica (sigue disponible «Conciliar ahora»).
     RECONCILE_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(20),
     RECONCILE_GRACE_SECONDS: z.coerce.number().int().min(0).default(600),
@@ -70,6 +75,11 @@ export interface AppConfig {
   paymentExpirationSeconds: number;
   requireOnlineDevice: boolean;
   maxPurchasesPerMinute: number;
+  maxPurchasesPerClientPerMinute: number;
+  maxPushPerPhone: number;
+  phoneWindowMinutes: number;
+  /** Tokens del operador equivocados por cliente cada 15 min. */
+  maxAdminFailures: number;
   reconcileIntervalSeconds: number;
   reconcileGraceSeconds: number;
   photoRetentionHours: number;
@@ -108,6 +118,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     paymentExpirationSeconds: e.PAYMENT_EXPIRATION_SECONDS,
     requireOnlineDevice: e.REQUIRE_ONLINE_DEVICE,
     maxPurchasesPerMinute: e.MAX_PURCHASES_PER_MINUTE,
+    maxPurchasesPerClientPerMinute: e.MAX_PURCHASES_PER_CLIENT_PER_MINUTE,
+    maxPushPerPhone: e.MAX_PUSH_PER_PHONE,
+    phoneWindowMinutes: e.PHONE_WINDOW_MINUTES,
+    maxAdminFailures: e.MAX_ADMIN_FAILURES,
     reconcileIntervalSeconds: e.RECONCILE_INTERVAL_SECONDS,
     reconcileGraceSeconds: e.RECONCILE_GRACE_SECONDS,
     photoRetentionHours: e.PHOTO_RETENTION_HOURS,

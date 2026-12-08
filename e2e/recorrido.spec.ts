@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { buyInKiosk, freshWasher, openMachine, payInSimulator } from './helpers';
+import { audit, buyInKiosk, freshWasher, openMachine, payInSimulator } from './helpers';
 
 test('imprime al pagar: kiosco → pago → la impresora imprime y el recibo dice «¡Listo!»', async ({
   page,
@@ -100,4 +100,37 @@ test('pago por notificación al celular', async ({ page, context }) => {
   await expect(page.getByRole('main').getByText(/Revisa la app de tu banco en ••• ••• 5678/)).toBeVisible();
   await payInSimulator(page);
   await expect(page.getByRole('heading', { name: '¡Listo!' })).toBeVisible({ timeout: 10_000 });
+});
+
+test('tope por celular: el kiosco lo explica y ofrece el QR sin perder lo elegido', async ({
+  page,
+  context,
+}) => {
+  await openMachine(context, 'imprime');
+  // El tope real lo prueba la API; aquí se simula su respuesta para ver la pantalla.
+  await page.route('**/api/purchases', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 429,
+          contentType: 'application/json',
+          headers: { 'Retry-After': '600' },
+          body: JSON.stringify({
+            error: {
+              type: 'TOO_MANY_REQUESTS',
+              message:
+                'Ya enviamos varios cobros a ese celular. Espera unos minutos o paga con el código QR.',
+            },
+          }),
+        })
+      : route.continue(),
+  );
+  await page.goto('/k/imprime');
+  await page.getByRole('radio', { name: /10 hojas/ }).check();
+  await page.getByRole('radio', { name: 'Notificación a mi celular' }).check();
+  await page.getByLabel('Celular con la app de tu banco').fill('55 1234 5678');
+  await page.getByRole('button', { name: 'Pagar con CoDi' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/paga con el código QR/);
+  await expect(page.getByRole('radio', { name: 'Escanear QR' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /10 hojas/ })).toBeChecked();
+  await audit(page);
 });

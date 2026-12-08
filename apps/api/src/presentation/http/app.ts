@@ -28,6 +28,7 @@ import {
   simulateBody,
   stationBody,
 } from './schemas.js';
+import { FixedWindowLimiter, limitPerClient } from './rate-limit.js';
 import { openSse } from './sse.js';
 
 export type SimulatePayment = (input: {
@@ -53,6 +54,8 @@ export interface HttpDeps {
   deviceTokenFor: (stationId: string) => string;
   events: EventStream;
   adminToken: string;
+  /** Topes por cliente (IP según Cloudflare): cobros por minuto y tokens de operador equivocados. */
+  limits: { purchasesPerClientPerMinute: number; adminFailures: number };
   publicBaseUrl: string;
   logger: Logger;
   /** Solo en PEY_MODE=simulator. */
@@ -78,7 +81,11 @@ const toWire = (c: DeviceCommand) => ({
 
 export function createHttpApp(deps: HttpDeps): Express {
   const app = express();
-  const admin = requireAdmin(deps.adminToken);
+  const admin = requireAdmin(deps.adminToken, new FixedWindowLimiter(deps.limits.adminFailures, 15 * 60_000));
+  const purchaseLimit = limitPerClient(
+    new FixedWindowLimiter(deps.limits.purchasesPerClientPerMinute, 60_000),
+    'Demasiados cobros desde este dispositivo. Espera un minuto.',
+  );
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, uniquelocal');
   app.use(
@@ -136,7 +143,7 @@ export function createHttpApp(deps: HttpDeps): Express {
     res.json(deps.listStations.one(req.params.id));
   });
 
-  app.post('/api/purchases', async (req, res) => {
+  app.post('/api/purchases', purchaseLimit, async (req, res) => {
     const body = createPurchaseBody.parse(req.body);
     const purchase = await deps.createPurchase.execute({
       stationId: body.stationId,

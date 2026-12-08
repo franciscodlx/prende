@@ -28,7 +28,13 @@ import { PeyHttpGateway } from '../infrastructure/pey/pey-http-gateway.js';
 import { PeyNotificationReader } from '../infrastructure/pey/pey-notification-reader.js';
 import { PeySimulator, type WebhookDelivery } from '../infrastructure/pey/pey-simulator.js';
 import { StandardWebhooks } from '../infrastructure/pey/standard-webhooks.js';
-import { cryptoIds, HmacDeviceAuth, InMemoryPresence, systemClock } from '../infrastructure/system/system.js';
+import {
+  cryptoIds,
+  HmacDeviceAuth,
+  HmacPhoneFingerprint,
+  InMemoryPresence,
+  systemClock,
+} from '../infrastructure/system/system.js';
 import { createHttpApp, type SimulatePayment } from '../presentation/http/app.js';
 import type { Logger } from '../presentation/http/logger.js';
 import type { AppConfig } from './config.js';
@@ -158,8 +164,11 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
         expiresInSeconds: config.paymentExpirationSeconds,
         requireOnlineDevice: config.requireOnlineDevice,
         maxPurchasesPerMinute: config.maxPurchasesPerMinute,
+        maxPushPerPhone: config.maxPushPerPhone,
+        phoneWindowMinutes: config.phoneWindowMinutes,
       },
       line,
+      phones: new HmacPhoneFingerprint(config.deviceSecret),
     }),
     getPurchaseView: new GetPurchaseView(
       catalog,
@@ -200,6 +209,10 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     deviceTokenFor: (stationId) => deviceAuth.tokenFor(stationId),
     events: bus,
     adminToken: config.adminToken,
+    limits: {
+      purchasesPerClientPerMinute: config.maxPurchasesPerClientPerMinute,
+      adminFailures: config.maxAdminFailures,
+    },
     publicBaseUrl: config.publicBaseUrl,
     logger,
     ...(simulate ? { simulate } : {}),
