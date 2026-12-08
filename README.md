@@ -25,8 +25,10 @@ Un solo motor cubre los cinco casos del reto, porque son la misma idea con otra 
 - **Si el webhook se pierde, la conciliación lo encuentra** preguntándole a Pey cada 20 s.
 - **Cualquier aparato se vuelve máquina Prende**: el agente (`apps/device`) ejecuta un comando real
   (`lp`, un relé en una Raspberry Pi, un enchufe inteligente) y funciona detrás de NAT (solo conexiones salientes).
-- **Accesible** (iteración 2): kiosco con voz, alto contraste, sin tiempo límite oculto y pago por QR o
-  notificación al celular para quien no puede escanear.
+- **Accesible y verificado**: WCAG 2.2 AA con axe en claro y oscuro, escritorio y celular; compra solo con
+  teclado; anuncios para lector de pantalla; «Leer en voz alta»; código de acceso dictado dígito por dígito;
+  pago por QR o por notificación al celular para quien no puede escanear.
+- **Cualquier celular viejo es la pantalla de una máquina**: `/m/:estación` habla el mismo protocolo que el agente.
 
 ## Empezar en 1 minuto (simulador, sin dinero real)
 
@@ -37,6 +39,24 @@ pnpm dev                    # API en http://localhost:7260
 pnpm demo                   # en otra terminal: compra, paga 3 veces, enciende 1 vez
 pnpm demo lavadora-3        # tiempo de uso
 ```
+
+Con la web (iteración 2):
+
+```bash
+pnpm build && WEB_DIST=../web/dist pnpm dev   # todo en http://localhost:7260
+# o en desarrollo: pnpm dev  +  pnpm dev:web  (Vite en http://localhost:7261)
+```
+
+| Pantalla        | Ruta            | Para quién                                               |
+| --------------- | --------------- | -------------------------------------------------------- |
+| Máquinas        | `/`             | escaparate de las cinco estaciones                       |
+| Kiosco          | `/k/<estación>` | la persona elige, elige cómo pagar y paga                |
+| Recibo en vivo  | `/r/<compra>`   | QR → «¡Se prendió!» → «¡Listo!», recargas, código        |
+| Máquina virtual | `/m/<estación>` | celular/tablet junto a la máquina (o la demo)            |
+| Operador        | `/operador`     | máquinas, activaciones en vivo, notificaciones del banco |
+
+Para la demo: entra a `/operador` (token de desarrollo `dev-admin-token-prende`), abre «Pantalla de la
+máquina» de una estación y su kiosco en otra pestaña o en tu celular.
 
 Conecta una máquina «de verdad» (el agente):
 
@@ -79,9 +99,9 @@ PUBLIC_BASE_URL=https://prende.franciscodlx.dev
 1. ✅ **Núcleo** — dominio de las 5 máquinas, cobro CoDi (QR y notificación), webhook verificado,
    idempotencia en capas, protocolo de máquina (SSE + ack + token por estación), recargas de tiempo,
    pases con código, conciliación, simulador de Pey, agente de máquina, pruebas, ADR 0001–0006.
-2. ⏳ **Web accesible** — kiosco por estación (`/k/:estación`), recibo en vivo (`/r/:id`), máquina virtual en
+2. ✅ **Web accesible** — kiosco por estación (`/k/:estación`), recibo en vivo (`/r/:id`), máquina virtual en
    el navegador (`/m/:estación`, para usar un celular o tablet viejo como pantalla de la máquina) y tablero del
-   operador con diagnóstico de notificaciones; Playwright + axe.
+   operador con diagnóstico de notificaciones; Playwright + axe (34 E2E), ADR 0007.
 3. ⏳ **Homelab** — Dockerfile, compose y despliegue en nitro-lab detrás del túnel de Cloudflare; CI.
 4. ⏳ **Hardware real y demo** — impresión real por CUPS (`lp`), relé por GPIO, guion de la demo y prueba
    del cargo de $1 con Pey en vivo.

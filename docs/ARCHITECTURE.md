@@ -69,8 +69,8 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 
 ## Puertos
 
-| Puerto | Uso                           |
-| ------ | ----------------------------- |
-| 7260   | API (y web, iteración 2)      |
-| 7261   | Vite dev (iteración 2)        |
-| 7269   | servidor de E2E (iteración 2) |
+| Puerto | Uso                    |
+| ------ | ---------------------- |
+| 7260   | API + web              |
+| 7261   | Vite dev (iteración 2) |
+| 7269   | servidor de E2E        |

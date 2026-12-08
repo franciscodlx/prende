@@ -16,6 +16,7 @@ por sesión. Guía: `README.md`. Arquitectura: `docs/ARCHITECTURE.md`. Decisione
 
 ## Comandos (desde la raíz)
 
-- `pnpm dev` (API, 7260) · `pnpm demo [estación]` · `pnpm device <estación>` · `pnpm device:token <estación>` · `pnpm check`.
+- `pnpm dev` (API, 7260) · `pnpm dev:web` (Vite, 7261) · `pnpm e2e` (Playwright en 7269, levanta su propio servidor) · `pnpm demo [estación]` · `pnpm device <estación>` · `pnpm device:token <estación>` · `pnpm check`.
 - `pnpm --filter @prende/api test:coverage`.
+- Web (`apps/web`): axe en E2E debe seguir limpio. Un solo anunciador `aria-live` (`lib/announcer.ts`); no agregues regiones vivas por componente ni animaciones de opacidad sobre texto. Las páginas no usan `fetch` directo: todo por `src/api.ts`. En E2E busca texto dentro de `main` (el anunciador duplica los mensajes).
 - better-sqlite3 fijado en 12.4.1 (13.x truena con Node 22.12 en macOS).
