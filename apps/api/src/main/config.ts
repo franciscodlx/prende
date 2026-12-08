@@ -26,8 +26,22 @@ const schema = z
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     LOG_PRETTY: boolish.default(false),
     WEB_DIST: z.string().optional(),
+    NODE_ENV: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    // Publicado (imagen Docker = production) o con dinero real: nada de secretos de desarrollo,
+    // aunque sea simulador. Con los de desarrollo cualquiera sería operador o máquina.
+    if (env.PEY_MODE === 'live' || env.NODE_ENV === 'production') {
+      for (const key of ['ADMIN_TOKEN', 'DEVICE_SECRET'] as const) {
+        if ((env[key]?.length ?? 0) < 16) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'mínimo 16 caracteres en producción o en modo live',
+          });
+        }
+      }
+    }
     if (env.PEY_MODE !== 'live') return;
     if (!env.PEY_API_KEY)
       ctx.addIssue({ code: 'custom', path: ['PEY_API_KEY'], message: 'requerida en modo live' });
@@ -37,11 +51,6 @@ const schema = z
         path: ['PEY_WEBHOOK_SECRET'],
         message: 'requerido en modo live (whsec_...)',
       });
-    }
-    for (const key of ['ADMIN_TOKEN', 'DEVICE_SECRET'] as const) {
-      if ((env[key]?.length ?? 0) < 16) {
-        ctx.addIssue({ code: 'custom', path: [key], message: 'mínimo 16 caracteres en modo live' });
-      }
     }
   });
 
@@ -65,13 +74,18 @@ export interface AppConfig {
   logLevel: 'debug' | 'info' | 'warn' | 'error';
   logPretty: boolean;
   webDist?: string;
+  /** true si el operador entra con el token público de desarrollo. */
+  usingDevAdminToken: boolean;
 }
 
 /** Secretos fijos y públicos SOLO para el simulador: así los tokens de máquina no cambian al reiniciar. */
 export const DEV_ADMIN_TOKEN = 'dev-admin-token-prende';
 export const DEV_DEVICE_SECRET = 'dev-device-secret-prende';
 
-/** Lee y valida el entorno. En simulador usa secretos de desarrollo si faltan (nunca en live). */
+/**
+ * Lee y valida el entorno. En simulador local usa secretos de desarrollo si faltan; nunca en live
+ * ni con NODE_ENV=production.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const blankToUndefined = Object.fromEntries(
     Object.entries(env).map(([k, v]) => [k, v === '' ? undefined : v]),
@@ -97,5 +111,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logLevel: e.LOG_LEVEL,
     logPretty: e.LOG_PRETTY,
     ...(e.WEB_DIST ? { webDist: resolve(e.WEB_DIST) } : {}),
+    usingDevAdminToken: e.ADMIN_TOKEN === undefined,
   };
 }

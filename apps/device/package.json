@@ -6,6 +6,7 @@
   "description": "Agente que corre junto a la máquina: recibe órdenes de Prende, las cumple una sola vez y confirma.",
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env.device src/main.ts",
+    "start:prod": "node --enable-source-maps dist/src/main.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",

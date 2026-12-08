@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "demo": "tsx --env-file-if-exists=../../.env scripts/demo-flow.ts",
+    "smoke:live": "tsx --env-file-if-exists=../../.env scripts/smoke-live.ts",
     "device:token": "tsx --env-file-if-exists=../../.env scripts/device-token.ts"
   },
   "dependencies": {

@@ -24,6 +24,7 @@ const log = (m: string) => {
   console.log(`[${new Date().toLocaleTimeString('es-MX')}] ${stationId}: ${m}`);
 };
 const auth = { Authorization: `Bearer ${token}` };
+const idleTimeoutMs = Number(process.env['IDLE_TIMEOUT_MS'] ?? 60_000);
 const run = promisify(execFile);
 
 async function post(path: string, body: unknown): Promise<Response> {
@@ -95,8 +96,22 @@ const agent = new DeviceAgent(
 async function connectForever(): Promise<never> {
   let backoff = 1000;
   for (;;) {
+    // Vigilante: el servidor manda un latido cada 25 s. Si pasan IDLE_TIMEOUT_MS sin un solo byte, la
+    // conexión está medio abierta (wifi caído, NAT que olvidó la sesión): se corta y se reconecta.
+    const watchdog = new AbortController();
+    let idle: NodeJS.Timeout | undefined;
+    const alive = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        watchdog.abort(new Error(`sin latido en ${idleTimeoutMs / 1000}s`));
+      }, idleTimeoutMs);
+    };
     try {
-      const res = await fetch(`${baseUrl}/api/devices/${stationId}/stream`, { headers: auth });
+      alive();
+      const res = await fetch(`${baseUrl}/api/devices/${stationId}/stream`, {
+        headers: auth,
+        signal: watchdog.signal,
+      });
       if (res.status === 401 || res.status === 404) {
         log(`Rechazado (${res.status}): revisa la estación y el token.`);
         process.exit(1);
@@ -107,15 +122,18 @@ async function connectForever(): Promise<never> {
       const parser = new SseParser();
       const decoder = new TextDecoder();
       for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        alive();
         for (const msg of parser.push(decoder.decode(chunk, { stream: true }))) {
           if (msg.event === 'command') await agent.handle(JSON.parse(msg.data) as Command);
         }
       }
       throw new Error('el servidor cerró la conexión');
     } catch (error) {
+      const reason: unknown = watchdog.signal.aborted ? watchdog.signal.reason : error;
       log(
-        `Sin conexión (${error instanceof Error ? error.message : 'error'}). Reintento en ${backoff / 1000}s`,
+        `Sin conexión (${reason instanceof Error ? reason.message : 'error'}). Reintento en ${backoff / 1000}s`,
       );
+      clearTimeout(idle);
       await new Promise((r) => setTimeout(r, backoff));
       backoff = Math.min(backoff * 2, 30_000);
     }

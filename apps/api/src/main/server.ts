@@ -1,8 +1,21 @@
 import { pino } from 'pino';
-import { DEV_ADMIN_TOKEN, loadConfig } from './config.js';
+import { z } from 'zod';
+import { type AppConfig, DEV_ADMIN_TOKEN, loadConfig } from './config.js';
 import { buildContainer } from './container.js';
 
-const config = loadConfig();
+function configOrExit(): AppConfig {
+  try {
+    return loadConfig();
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error;
+    // Solo nombres de variables y reglas: nunca valores.
+    console.error('Prende no arranca: configuración inválida');
+    for (const issue of error.issues) console.error(`  · ${issue.path.join('.')}: ${issue.message}`);
+    process.exit(78); // EX_CONFIG
+  }
+}
+
+const config = configOrExit();
 const logger = pino({
   level: config.logLevel,
   ...(config.logPretty ? { transport: { target: 'pino-pretty' } } : {}),
@@ -40,7 +53,9 @@ const server = app.listen(config.port, () => {
   );
   if (config.peyMode === 'simulator') {
     logger.warn(
-      `Modo SIMULADOR: no se mueve dinero real. Token del operador de desarrollo: ${DEV_ADMIN_TOKEN}`,
+      config.usingDevAdminToken
+        ? `Modo SIMULADOR: no se mueve dinero real. Token del operador de desarrollo: ${DEV_ADMIN_TOKEN}`
+        : 'Modo SIMULADOR: no se mueve dinero real.',
     );
   }
 });

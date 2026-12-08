@@ -81,7 +81,21 @@ PUBLIC_BASE_URL=https://prende.franciscodlx.dev
 - Pey permite **un webhook por API key**: crea una API key propia para Prende y apunta su webhook a
   `https://prende.franciscodlx.dev/webhooks/pey`.
 - Pey **no tiene sandbox**: prueba con las ofertas de $1 del catálogo demo.
-- En el homelab el `.env` se copia al servidor con el script de despliegue (iteración 3), nunca por git.
+- En el homelab el `.env` se copia al servidor con `deploy/deploy.sh --sync-env`, nunca por git.
+
+## Despliegue (homelab nitro-lab)
+
+```bash
+pnpm container:smoke                                  # prueba la imagen tal como se despliega
+deploy/deploy.sh                                      # servidor → https://prende.franciscodlx.dev
+ACTIVATE_CMD='lp -n "$PRENDE_QUANTITY" /srv/prende/hoja.pdf' \
+  deploy/install-device.sh pi@impresora.local imprime # agente como servicio junto a la máquina
+pnpm smoke:live                                       # antes de la demo: webhook, SSE, máquinas, reloj
+```
+
+Imagen endurecida (solo lectura, sin capacidades) que **se niega a arrancar** con los secretos de
+desarrollo. El agente corre como servicio systemd y reconecta solo, también tras una conexión medio
+abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 ## Comandos
 
@@ -92,6 +106,11 @@ PUBLIC_BASE_URL=https://prende.franciscodlx.dev
 | `pnpm device <estación>`                  | agente de máquina (`DEVICE_TOKEN`, `ACTIVATE_CMD`, `STOP_CMD`) |
 | `pnpm device:token <estación>`            | token de la máquina de una estación                            |
 | `pnpm check`                              | tipos + lint + formato + pruebas (lo corre husky en pre-push)  |
+| `pnpm e2e`                                | Playwright + axe (levanta su propio servidor en 7269)          |
+| `pnpm container:smoke`                    | construye la imagen, la levanta endurecida y corre el smoke    |
+| `pnpm smoke:live`                         | comprueba producción sin mover dinero (`SMOKE_URL` opcional)   |
+| `deploy/deploy.sh [--sync-env]`           | despliega en nitro-lab                                         |
+| `deploy/install-device.sh <ssh> <est.>`   | instala el agente como servicio systemd                        |
 | `pnpm --filter @prende/api test:coverage` | cobertura (umbral 85 % líneas)                                 |
 
 ## Roadmap por iteraciones
@@ -102,11 +121,15 @@ PUBLIC_BASE_URL=https://prende.franciscodlx.dev
 2. ✅ **Web accesible** — kiosco por estación (`/k/:estación`), recibo en vivo (`/r/:id`), máquina virtual en
    el navegador (`/m/:estación`, para usar un celular o tablet viejo como pantalla de la máquina) y tablero del
    operador con diagnóstico de notificaciones; Playwright + axe (34 E2E), ADR 0007.
-3. ⏳ **Homelab** — Dockerfile, compose y despliegue en nitro-lab detrás del túnel de Cloudflare; CI.
+3. ✅ **Homelab** — imagen Docker endurecida que no arranca con secretos de desarrollo, compose y
+   `deploy/deploy.sh` para nitro-lab tras el túnel de Cloudflare, agente como servicio systemd
+   (`deploy/install-device.sh`) con vigilante de latido, `pnpm smoke:live` y `pnpm container:smoke`,
+   CI desde el hub `franciscodlx/ci-projects`. ADR 0008.
 4. ⏳ **Hardware real y demo** — impresión real por CUPS (`lp`), relé por GPIO, guion de la demo y prueba
    del cargo de $1 con Pey en vivo.
 
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
+- [Despliegue en el homelab](docs/DESPLIEGUE.md)
 - [Decisiones (ADR)](docs/adr/)

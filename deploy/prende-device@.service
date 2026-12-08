@@ -1,0 +1,30 @@
+# Agente de máquina de Prende como servicio (una instancia por estación):
+#   systemctl enable --now prende-device@imprime
+# Lo instala deploy/install-device.sh. Configuración y token en /etc/prende-device/<estación>.env (600).
+[Unit]
+Description=Prende: agente de máquina %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=prende
+Group=prende
+# lp (impresión) y GPIO (relé) necesitan estos grupos; si no existen en el equipo, systemd los ignora.
+SupplementaryGroups=lp lpadmin gpio dialout
+WorkingDirectory=/opt/prende-device
+EnvironmentFile=/etc/prende-device/%i.env
+Environment=SEEN_FILE=/var/lib/prende-device/%i.json
+ExecStart=/usr/bin/env node --enable-source-maps dist/src/main.js %i
+# El agente ya reconecta solo; esto cubre caídas del proceso (y el exit 1 de token inválido, más lento).
+Restart=always
+RestartSec=5
+StateDirectory=prende-device
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/prende-device
+
+[Install]
+WantedBy=multi-user.target

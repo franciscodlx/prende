@@ -1,0 +1,40 @@
+# Producción en el homelab (nitro-lab). Lo levanta deploy/deploy.sh.
+# Secretos en ~/prende/.env del servidor (PEY_*, ADMIN_TOKEN, DEVICE_SECRET): nunca en git.
+#
+# Acceso público: el Cloudflare Tunnel del homelab (cloudflared con network_mode host) publica
+# prende.franciscodlx.dev → http://localhost:7260. Nada escucha hacia la red de la casa.
+name: prende
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: prende:latest
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      # Fijos de este despliegue: ganan sobre lo que diga el .env.
+      PORT: '7260'
+      DATABASE_PATH: /data/prende.db
+      WEB_DIST: /app/apps/web/dist
+      PUBLIC_BASE_URL: https://prende.franciscodlx.dev
+    ports:
+      - '127.0.0.1:7260:7260'
+    volumes:
+      - data:/data
+    # Catálogo propio: copia tu JSON a ~/prende/stations.json, descomenta y pon STATIONS_FILE=/config/stations.json
+    #  - ../../stations.json:/config/stations.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+volumes:
+  data:

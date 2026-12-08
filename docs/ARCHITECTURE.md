@@ -66,6 +66,17 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `POST /api/devices/:estación/commands/:id/ack` `{result: ok|failed, detail?}` (idempotente).
 - `POST /api/devices/:estación/activations/:id/report` `{outcome: done|failed, detail?}`.
 - `POST /api/devices/:estación/redeem` `{code}` — solo pases.
+- Latido `: latido` cada 25 s. El agente reconecta si pasan 60 s sin bytes (`IDLE_TIMEOUT_MS`), con espera
+  exponencial de hasta 30 s. Al reconectar recibe de nuevo lo pendiente y deduplica por id.
+
+## Despliegue
+
+```
+Pey / personas ─https─▶ Cloudflare ─túnel nitro-lab─▶ 127.0.0.1:7260 (contenedor prende, volumen prende_data)
+Agente (systemd prende-device@<estación>) ─SSE saliente─▶ mismo origen
+```
+
+Detalle en [DESPLIEGUE.md](DESPLIEGUE.md) y [ADR 0008](adr/0008-despliegue-homelab-y-agente-como-servicio.md).
 
 ## Puertos
 
@@ -73,4 +84,5 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 | ------ | ---------------------- |
 | 7260   | API + web              |
 | 7261   | Vite dev (iteración 2) |
+| 7268   | `pnpm container:smoke` |
 | 7269   | servidor de E2E        |
