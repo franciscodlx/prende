@@ -78,6 +78,12 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `GET /api/admin/sales?from=ISO&to=ISO`: ventas, ingresos, fallas y pagos incompletos por máquina.
 - Pantallas: `/operador/maquinas/nueva`, `/operador/maquinas/:id`, `/cartel/:id` (pública, imprimible).
 
+## Atender fallas (iteración 6)
+
+- `GET /api/admin/attention`: activaciones `FAILED` sin atender, con lo pagado, motivo e intentos.
+- `POST /api/admin/activations/:id/retry`: vuelve a `QUEUED` y agrega una orden nueva (`issueCommand`).
+- `POST /api/admin/activations/:id/resolve` `{note}`: la nota llega al recibo.
+
 ## Despliegue
 
 ```

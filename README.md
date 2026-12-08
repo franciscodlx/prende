@@ -142,6 +142,11 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
    ADR 0010.
 
+6. ✅ **Atender fallas** — «Requieren atención» encabeza el operador: quien pagó y la máquina no
+   cumplió se **reintenta** (orden nueva, sin cobrar otra vez, máximo 3 intentos) o se **atiende** con una
+   nota que la persona ve en su recibo. Ventas separa fallas pendientes de atendidas. Pruebas más
+   robustas: servidores de prueba en 127.0.0.1 y E2E que detectan desbordes en celular. ADR 0011.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

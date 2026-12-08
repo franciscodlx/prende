@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import type { DevicePresence, EventStream } from '../../application/ports.js';
 import type { CreatePurchase } from '../../application/use-cases/create-purchase.js';
 import type { DeviceProtocol } from '../../application/use-cases/device-protocol.js';
+import type { AttendFailures } from '../../application/use-cases/attention.js';
 import type { ManageStations } from '../../application/use-cases/manage-stations.js';
 import type { PhotoBooth } from '../../application/use-cases/photos.js';
 import type { SalesReport } from '../../application/use-cases/sales.js';
@@ -22,6 +23,7 @@ import {
   pauseBody,
   redeemBody,
   reportBody,
+  resolveBody,
   salesQuery,
   simulateBody,
   stationBody,
@@ -45,6 +47,7 @@ export interface HttpDeps {
   device: DeviceProtocol;
   photos: PhotoBooth;
   manageStations: ManageStations;
+  attention: AttendFailures;
   sales: SalesReport;
   presence: DevicePresence;
   deviceTokenFor: (stationId: string) => string;
@@ -280,6 +283,25 @@ export function createHttpApp(deps: HttpDeps): Express {
   app.post('/api/admin/stations/:id/pause', admin, (req, res) => {
     const station = deps.manageStations.setPaused(String(req.params['id']), pauseBody.parse(req.body).paused);
     res.json(stationView(station.id));
+  });
+
+  // ── Atender fallas (iteración 6, ADR 0011) ──
+  app.get('/api/admin/attention', admin, (_req, res) => {
+    res.json({ items: deps.attention.list() });
+  });
+
+  app.post('/api/admin/activations/:id/retry', admin, (req, res) => {
+    const id = String(req.params['id']);
+    deps.attention.retry(id);
+    deps.logger.info({ activationId: id }, 'el operador reintentó una activación fallida');
+    res.status(204).end();
+  });
+
+  app.post('/api/admin/activations/:id/resolve', admin, (req, res) => {
+    const id = String(req.params['id']);
+    deps.attention.resolve(id, resolveBody.parse(req.body).note);
+    deps.logger.info({ activationId: id }, 'el operador atendió una activación fallida');
+    res.status(204).end();
   });
 
   app.get('/api/admin/sales', admin, (req, res) => {

@@ -19,7 +19,8 @@ export function salesCsv(report: SalesReportView): string {
     'Id',
     'Ventas',
     'Ingresos (MXN)',
-    'Fallas',
+    'Fallas sin atender',
+    'Fallas atendidas',
     'Pagos incompletos',
     'Monto incompleto (MXN)',
   ];
@@ -29,6 +30,7 @@ export function salesCsv(report: SalesReportView): string {
     r.sales,
     r.revenue.toFixed(2),
     r.failed,
+    r.resolved,
     r.underpaid,
     r.underpaidAmount.toFixed(2),
   ]);
@@ -39,6 +41,7 @@ export function salesCsv(report: SalesReportView): string {
     t.sales,
     t.revenue.toFixed(2),
     t.failed,
+    t.resolved,
     t.underpaid,
     t.underpaidAmount.toFixed(2),
   ]);

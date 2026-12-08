@@ -37,6 +37,7 @@ export interface SalesRow {
   revenue: number;
   revenueText: string;
   failed: number;
+  resolved: number;
   underpaid: number;
   underpaidAmount: number;
 }
@@ -64,6 +65,25 @@ export interface ActivationView {
   finishedAt: string | null;
   detail: string | null;
   canExtend: boolean;
+  attempts: number;
+  resolution: { note: string; at: string } | null;
+}
+
+export interface AttentionItem {
+  activationId: string;
+  purchaseId: string;
+  stationId: string;
+  stationName: string;
+  kind: Kind;
+  grantText: string;
+  paid: number;
+  paidText: string;
+  numRef: string;
+  failedAt: string | null;
+  detail: string | null;
+  attempts: number;
+  canRetry: boolean;
+  stationOnline: boolean;
 }
 
 export interface PurchaseView {
@@ -196,6 +216,15 @@ export const api = {
       method: 'POST',
       admin: true,
       body: { paused },
+    }),
+  attention: () => request<{ items: AttentionItem[] }>('/api/admin/attention', { admin: true }),
+  retryActivation: (id: string) =>
+    request<undefined>(`/api/admin/activations/${enc(id)}/retry`, { method: 'POST', admin: true }),
+  resolveActivation: (id: string, note: string) =>
+    request<undefined>(`/api/admin/activations/${enc(id)}/resolve`, {
+      method: 'POST',
+      admin: true,
+      body: { note },
     }),
   sales: (from: string, to: string) =>
     request<SalesReportView>(`/api/admin/sales?from=${enc(from)}&to=${enc(to)}`, { admin: true }),

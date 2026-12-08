@@ -182,9 +182,9 @@ describe('Seguridad de la máquina y del webhook', () => {
     const res = await fetch(`${base}/api/devices/imprime/stream`, {
       headers: { Authorization: `Bearer ${ctx.token('retratos')}` },
     });
-    expect(res.status).toBe(401);
+    expect(res.status, await res.text()).toBe(401);
     const unknown = await fetch(`${base}/api/devices/nada/stream`);
-    expect(unknown.status).toBe(404);
+    expect(unknown.status, await unknown.text()).toBe(404);
   });
 
   it('una orden no se puede confirmar desde otra estación', async () => {

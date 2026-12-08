@@ -142,3 +142,67 @@ describe('Activation (pass)', () => {
     expect(() => pass().activation.start(t0)).toThrow(DomainError);
   });
 });
+
+describe('atender fallas (iteración 6)', () => {
+  const at = new Date('2026-12-08T18:00:00Z');
+  const failed = (kind: 'print' | 'time' = 'print') => {
+    const { activation } = Activation.create({
+      id: 'a1',
+      purchaseId: 'p1',
+      stationId: 's',
+      kind,
+      grant: { quantity: kind === 'time' ? 15 : 2, unit: kind === 'time' ? 'minute' : 'page' },
+      now: at,
+    });
+    activation.start(at);
+    activation.finish('failed', at, 'sin papel');
+    return activation;
+  };
+
+  it('reintentar vuelve a QUEUED con el total comprado y cuenta intentos hasta 3', () => {
+    const a = failed('time');
+    expect(a.needsAttention()).toBe(true);
+    expect(a.retry(at)).toMatchObject([{ type: 'ActivationRetried', attempt: 2 }]);
+    expect(a.toSnapshot()).toMatchObject({
+      status: 'QUEUED',
+      endsAt: null,
+      detail: null,
+      grant: { quantity: 15 },
+    });
+    // El nuevo encendido cuenta el tiempo completo desde ahí.
+    const later = new Date(at.getTime() + 600_000);
+    a.start(later);
+    expect(a.endsAt?.getTime()).toBe(later.getTime() + 15 * 60_000);
+    a.finish('failed', later);
+    a.retry(later);
+    a.finish('failed', later);
+    expect(a.attempts).toBe(3);
+    expect(a.canRetry()).toBe(false);
+    expect(() => a.retry(later)).toThrow(/3 veces/);
+  });
+
+  it('atender deja nota, saca de la lista y ya no se reintenta', () => {
+    const a = failed();
+    expect(() => a.resolve(' ok ', at)).toThrow(/mínimo/);
+    expect(a.resolve('  Devolví $1 en efectivo ', at)).toMatchObject([
+      { type: 'ActivationResolved', note: 'Devolví $1 en efectivo' },
+    ]);
+    expect(a.needsAttention()).toBe(false);
+    expect(a.canRetry()).toBe(false);
+    expect(() => a.resolve('otra vez', at)).toThrow(/sin atender/);
+    expect(() => a.retry(at)).toThrow(/sin atender/);
+  });
+
+  it('una activación que no falló no se reintenta ni se atiende', () => {
+    const { activation } = Activation.create({
+      id: 'a2',
+      purchaseId: 'p2',
+      stationId: 's',
+      kind: 'locker',
+      grant: { quantity: 1, unit: 'opening' },
+      now: at,
+    });
+    expect(() => activation.retry(at)).toThrow();
+    expect(() => activation.resolve('nada', at)).toThrow();
+  });
+});

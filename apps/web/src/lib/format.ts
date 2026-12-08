@@ -96,6 +96,8 @@ export function purchaseSentence(p: PurchaseView): string {
     case 'DONE':
       return `¡Listo! ${k.done}`;
     case 'FAILED':
+      if (a.resolution)
+        return `La máquina no pudo completar tu compra y el encargado ya lo atendió: ${a.resolution.note}.`;
       return `La máquina no pudo completar tu compra${a.detail ? ` (${a.detail})` : ''}. Muestra este recibo al encargado: tu pago está registrado.`;
   }
 }

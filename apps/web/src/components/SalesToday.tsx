@@ -30,7 +30,8 @@ export function SalesToday({ refreshKey }: { refreshKey: number }) {
     URL.revokeObjectURL(url);
   };
 
-  const sold = report?.rows.filter((r) => r.sales > 0 || r.failed > 0 || r.underpaid > 0) ?? [];
+  const sold =
+    report?.rows.filter((r) => r.sales > 0 || r.failed > 0 || r.resolved > 0 || r.underpaid > 0) ?? [];
 
   return (
     <section className="card" aria-labelledby="sales-title">
@@ -59,36 +60,41 @@ export function SalesToday({ refreshKey }: { refreshKey: number }) {
           </p>
           {(report.total.failed > 0 || report.total.underpaid > 0) && (
             <p className="error-banner">
-              Requieren atención: {report.total.failed} con falla de la máquina y {report.total.underpaid} con
-              pago incompleto. Esas personas pagaron y no recibieron todo.
+              Pendientes: {report.total.failed} con falla de la máquina sin atender y {report.total.underpaid}{' '}
+              con pago incompleto. Esas personas pagaron y no recibieron todo.
             </p>
           )}
           {sold.length === 0 ? (
             <p className="empty">Sin ventas ese día.</p>
           ) : (
-            <table className="items">
-              <caption className="visually-hidden">Ventas por máquina</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Máquina</th>
-                  <th scope="col">Ventas</th>
-                  <th scope="col">Ingresos</th>
-                  <th scope="col">Fallas</th>
-                  <th scope="col">Incompletos</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sold.map((r) => (
-                  <tr key={r.stationId}>
-                    <th scope="row">{r.name}</th>
-                    <td>{r.sales}</td>
-                    <td>{r.revenueText}</td>
-                    <td>{r.failed}</td>
-                    <td>{r.underpaid}</td>
+            // Con 6 columnas no cabe en un celular: se desplaza dentro de su caja, no estira la página.
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla de ventas por máquina">
+              <table className="items">
+                <caption className="visually-hidden">Ventas por máquina</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Máquina</th>
+                    <th scope="col">Ventas</th>
+                    <th scope="col">Ingresos</th>
+                    <th scope="col">Fallas sin atender</th>
+                    <th scope="col">Atendidas</th>
+                    <th scope="col">Incompletos</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {sold.map((r) => (
+                    <tr key={r.stationId}>
+                      <th scope="row">{r.name}</th>
+                      <td>{r.sales}</td>
+                      <td>{r.revenueText}</td>
+                      <td>{r.failed}</td>
+                      <td>{r.resolved}</td>
+                      <td>{r.underpaid}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           <button type="button" onClick={download}>
             Descargar CSV del día

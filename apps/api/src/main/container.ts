@@ -1,6 +1,7 @@
 import type { Clock, IdGenerator, PaymentGateway } from '../application/ports.js';
 import { CreatePurchase } from '../application/use-cases/create-purchase.js';
 import { DeviceProtocol } from '../application/use-cases/device-protocol.js';
+import { AttendFailures } from '../application/use-cases/attention.js';
 import { ManageStations } from '../application/use-cases/manage-stations.js';
 import { PhotoBooth } from '../application/use-cases/photos.js';
 import { SalesReport } from '../application/use-cases/sales.js';
@@ -172,6 +173,17 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     }),
     photos,
     manageStations: new ManageStations(catalog, ids),
+    attention: new AttendFailures({
+      catalog,
+      activations,
+      purchases,
+      outbox,
+      presence,
+      uow,
+      publisher: bus,
+      ids,
+      clock,
+    }),
     sales: new SalesReport(catalog, purchases, activations),
     presence,
     deviceTokenFor: (stationId) => deviceAuth.tokenFor(stationId),

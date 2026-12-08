@@ -25,6 +25,8 @@ export type DomainEvent =
   | (ActivationBase & { type: 'PassIssued'; remaining: number })
   | (ActivationBase & { type: 'PassRedeemed'; remaining: number })
   | (ActivationBase & { type: 'CommandIssued'; commandId: string })
-  | (ActivationBase & { type: 'PhotoAttached' });
+  | (ActivationBase & { type: 'PhotoAttached' })
+  | (ActivationBase & { type: 'ActivationRetried'; attempt: number })
+  | (ActivationBase & { type: 'ActivationResolved'; note: string });
 
 export type DomainEventType = DomainEvent['type'];

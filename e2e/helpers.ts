@@ -31,7 +31,26 @@ export async function enterAsOperator(page: Page) {
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
+/** Nada se sale de lado (en celular, una tabla ancha estiraba toda la página). */
+export async function noHorizontalOverflow(page: Page) {
+  const offenders = await page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= vw) return [];
+    // Los elementos más profundos que se salen (sus hijos ya no): ahí está la causa.
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > vw + 1)
+      .filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 1))
+      .slice(0, 5)
+      .map(
+        (e) =>
+          `<${e.tagName.toLowerCase()} class="${e.className}"> ${(e.textContent ?? '').trim().slice(0, 50)}`,
+      );
+  });
+  expect(offenders, 'la página se desborda horizontalmente').toEqual([]);
+}
+
 export async function audit(page: Page) {
+  await noHorizontalOverflow(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();

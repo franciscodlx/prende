@@ -34,7 +34,14 @@ export interface ActivationSnapshot {
   endsAt: string | null;
   finishedAt: string | null;
   detail: string | null;
+  /** Intentos de encender (1 = el original). Ausente en datos anteriores a la iteración 6. */
+  attempts?: number;
+  /** Falla atendida por el operador (devolución, entrega a mano…). */
+  resolution?: { note: string; at: string } | null;
 }
+
+/** Original + 2 reintentos: si la máquina falla tres veces, el problema no se arregla reintentando. */
+export const MAX_ATTEMPTS = 3;
 
 export interface CreateActivation {
   id: string;
@@ -73,6 +80,8 @@ export class Activation {
       endsAt: null,
       finishedAt: null,
       detail: null,
+      attempts: 1,
+      resolution: null,
     });
     const base = activation.base(input.now);
     const events: DomainEvent[] =
@@ -137,6 +146,55 @@ export class Activation {
     return outcome === 'done'
       ? [{ type: 'ActivationCompleted', ...this.base(now) }]
       : [{ type: 'ActivationFailed', ...this.base(now), reason: detail ?? 'sin detalle' }];
+  }
+
+  get attempts(): number {
+    return this.s.attempts ?? 1;
+  }
+
+  /** Falló, nadie la ha atendido: aparece en «Requieren atención». */
+  needsAttention(): boolean {
+    return this.s.status === 'FAILED' && !this.s.resolution;
+  }
+
+  canRetry(): boolean {
+    return this.needsAttention() && this.s.mode === 'push' && this.attempts < MAX_ATTEMPTS;
+  }
+
+  /**
+   * El operador manda encender otra vez lo que ya se pagó (iteración 6, ADR 0011). Vuelve a QUEUED
+   * con el total comprado: el tiempo de uso cuenta completo desde el nuevo encendido. Quien llama
+   * agrega una orden NUEVA a la bandeja de salida; la máquina deduplica por id de orden, así que el
+   * reintento se ejecuta y la orden fallida no se repite.
+   */
+  retry(now: Date): DomainEvent[] {
+    if (!this.canRetry()) {
+      throw new DomainError(
+        'INVALID_TRANSITION',
+        this.attempts >= MAX_ATTEMPTS
+          ? `Ya se intentó ${MAX_ATTEMPTS} veces: atiéndela a mano`
+          : 'Solo se reintenta una activación fallida y sin atender',
+      );
+    }
+    this.s.attempts = this.attempts + 1;
+    this.s.status = 'QUEUED';
+    this.s.startedAt = null;
+    this.s.endsAt = null;
+    this.s.finishedAt = null;
+    this.s.detail = null;
+    return [{ type: 'ActivationRetried', ...this.base(now), attempt: this.s.attempts }];
+  }
+
+  /** Falla atendida fuera de la máquina. La nota la ve quien pagó, en su recibo. */
+  resolve(note: string, now: Date): DomainEvent[] {
+    if (!this.needsAttention()) {
+      throw new DomainError('INVALID_TRANSITION', 'Solo se atiende una activación fallida y sin atender');
+    }
+    const clean = note.trim();
+    if (clean.length < 3)
+      throw new DomainError('INVALID_TRANSITION', 'Escribe qué se hizo (mínimo 3 letras)');
+    this.s.resolution = { note: clean, at: now.toISOString() };
+    return [{ type: 'ActivationResolved', ...this.base(now), note: clean }];
   }
 
   canExtend(): boolean {

@@ -58,6 +58,8 @@ export interface ActivationRepository {
   findByPurchaseId(purchaseId: string): Activation | null;
   findActivePass(stationId: string, accessCode: string): Activation | null;
   list(limit: number): Activation[];
+  /** Fallidas sin atender, las más viejas primero (iteración 6). */
+  listNeedingAttention(limit: number): Activation[];
 }
 
 /** Bandeja de salida hacia las máquinas (ADR 0003). */

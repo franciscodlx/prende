@@ -66,6 +66,9 @@ export interface ActivationView {
   finishedAt: string | null;
   detail: string | null;
   canExtend: boolean;
+  attempts: number;
+  /** Falla atendida por el operador: la nota se muestra en el recibo. */
+  resolution: { note: string; at: string } | null;
 }
 
 export function toActivationView(a: Activation, now: Date, includeCode: boolean): ActivationView {
@@ -84,6 +87,8 @@ export function toActivationView(a: Activation, now: Date, includeCode: boolean)
     finishedAt: s.finishedAt,
     detail: s.detail,
     canExtend: a.canExtend(),
+    attempts: a.attempts,
+    resolution: s.resolution ?? null,
   };
 }
 

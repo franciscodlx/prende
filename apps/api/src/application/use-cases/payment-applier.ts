@@ -1,8 +1,8 @@
 import { Activation } from '../../domain/activation.js';
-import type { CommandAction, DeviceCommand } from '../../domain/device-command.js';
+import type { CommandAction } from '../../domain/device-command.js';
 import type { DomainEvent } from '../../domain/events.js';
 import type { ConfirmedPayment, PaymentChannel, Purchase } from '../../domain/purchase.js';
-import { deliveryModeOf, describeGrant } from '../../domain/station.js';
+import { deliveryModeOf } from '../../domain/station.js';
 import type {
   ActivationRepository,
   Clock,
@@ -11,6 +11,7 @@ import type {
   PaymentLedger,
   PurchaseRepository,
 } from '../ports.js';
+import { issueCommand } from './issue-command.js';
 
 /**
  * applied: el pago encendió (o extendió) algo · short: llegó menos, no se enciende nada ·
@@ -95,34 +96,12 @@ export class PaymentApplier {
   }
 
   private command(activation: Activation, action: CommandAction, purchase: Purchase): DomainEvent[] {
-    const now = this.deps.clock.now();
-    const grant = action === 'extend' ? purchase.grant : activation.grant;
-    const command: DeviceCommand = {
-      id: this.deps.ids.newId(),
-      stationId: activation.stationId,
-      activationId: activation.id,
+    return issueCommand(
+      this.deps,
+      activation,
       action,
-      payload: {
-        kind: activation.kind,
-        label: describeGrant(grant),
-        grant,
-        endsAt: activation.endsAt?.toISOString() ?? null,
-      },
-      status: 'PENDING',
-      createdAt: now,
-      ackedAt: null,
-    };
-    this.deps.outbox.add(command);
-    return [
-      {
-        type: 'CommandIssued',
-        purchaseId: activation.purchaseId,
-        stationId: activation.stationId,
-        activationId: activation.id,
-        commandId: command.id,
-        occurredAt: now,
-      },
-    ];
+      action === 'extend' ? purchase.grant : activation.grant,
+    );
   }
 
   /** Dos pases vigentes de la misma estación nunca comparten código. */

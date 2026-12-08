@@ -3,6 +3,7 @@ import { api, ApiError, type ActivationView, type StationView } from '../api';
 import { AdminGate } from '../components/AdminGate';
 import { LivePill } from '../components/bits';
 import { Layout, Link } from '../components/Layout';
+import { AttentionPanel } from '../components/AttentionPanel';
 import { PaymentHealth } from '../components/PaymentHealth';
 import { SalesToday } from '../components/SalesToday';
 import { Qr } from '../components/Qr';
@@ -35,6 +36,7 @@ function Dashboard() {
   const [live, setLive] = useState(false);
   const [tick, setTick] = useState(0);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [attnTick, setAttnTick] = useState(0);
 
   useEffect(() => {
     // Verifica el token antes de abrir el stream: un 401 devuelve a la entrada con el motivo.
@@ -75,6 +77,14 @@ function Dashboard() {
         }
         if (e.type === 'ActivationFailed') announce(`Atención: falló una activación en ${e.stationId}.`);
         if (e.type === 'PaymentConfirmed' || e.type === 'PaymentShort') setTick((t) => t + 1);
+        if (
+          e.type === 'ActivationFailed' ||
+          e.type === 'ActivationRetried' ||
+          e.type === 'ActivationResolved'
+        ) {
+          setAttnTick((t) => t + 1);
+          setTick((t) => t + 1);
+        }
       },
     },
     setLive,
@@ -109,6 +119,7 @@ function Dashboard() {
 
   return (
     <>
+      <AttentionPanel refreshKey={attnTick} />
       <section className="card" aria-labelledby="op-title">
         <div className="row spread">
           <h1 id="op-title" tabIndex={-1}>

@@ -1001,3 +1001,62 @@ fieldset:disabled .offer label {
     break-inside: avoid;
   }
 }
+
+/* ── Iteración 6: atender fallas ──────────────────────────────────────────── */
+.attention {
+  border-inline-start: 6px solid var(--color-danger);
+}
+.attention.ok {
+  border-inline-start-color: var(--color-brand);
+}
+.attention.ok h2 {
+  margin: 0;
+}
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.attention-item {
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.attention-item h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+button.chip {
+  min-block-size: 44px;
+  border-style: dashed;
+  font-weight: 600;
+}
+textarea {
+  font: inherit;
+  padding: 0.6rem;
+  border: 2px solid var(--color-border);
+  border-radius: 0.6rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  inline-size: 100%;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+.table-scroll:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.table-scroll .items :is(th, td) {
+  white-space: nowrap;
+}
+
+/* Los hijos de main son elementos de grid: su ancho mínimo automático es el de su contenido. Sin esto,
+   una tabla ancha (aunque esté en .table-scroll) estira la tarjeta y toda la página en un celular. */
+main > * {
+  min-inline-size: 0;
+}

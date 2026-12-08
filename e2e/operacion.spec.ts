@@ -112,7 +112,7 @@ test('ventas del día por máquina y descarga en CSV', async ({ page, context })
     '',
   );
   expect(text.split('\r\n')[0]).toBe(
-    'Máquina,Id,Ventas,Ingresos (MXN),Fallas,Pagos incompletos,Monto incompleto (MXN)',
+    'Máquina,Id,Ventas,Ingresos (MXN),Fallas sin atender,Fallas atendidas,Pagos incompletos,Monto incompleto (MXN)',
   );
   expect(text).toMatch(/Imprime al pagar,imprime,\d+,/);
   await audit(page);

@@ -22,6 +22,7 @@ function steps(p: PurchaseView): Step[] {
     { label: 'Máquina avisada', done: a !== null },
     { label: a?.kind === 'session' ? 'Código de acceso activo' : 'Máquina encendida', done: started },
     { label: a?.status === 'FAILED' ? 'La máquina reportó un problema' : 'Listo', done: finished },
+    ...(a?.resolution ? [{ label: `Atendido por el encargado: ${a.resolution.note}`, done: true }] : []),
   ];
 }
 
@@ -95,9 +96,18 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
         : a?.status === 'DONE'
           ? '¡Listo!'
           : a?.status === 'FAILED'
-            ? 'Algo falló en la máquina'
-            : '¡Se prendió!';
-  const tone = a?.status === 'FAILED' || p.status === 'UNDERPAID' ? 'bad' : awaiting ? 'wait' : 'good';
+            ? a.resolution
+              ? 'Te atendimos'
+              : 'Algo falló en la máquina'
+            : a && a.attempts > 1 && a.status === 'QUEUED'
+              ? 'Lo estamos intentando otra vez'
+              : '¡Se prendió!';
+  const tone =
+    (a?.status === 'FAILED' && !a.resolution) || p.status === 'UNDERPAID'
+      ? 'bad'
+      : awaiting
+        ? 'wait'
+        : 'good';
 
   const simulate = async () => {
     setBusy(true);

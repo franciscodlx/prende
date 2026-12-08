@@ -255,6 +255,17 @@ export class SqliteActivationRepository implements ActivationRepository {
     );
   }
 
+  listNeedingAttention(limit: number): Activation[] {
+    const rows = this.db
+      .prepare(
+        `SELECT snapshot FROM activations
+         WHERE status = 'FAILED' AND json_extract(snapshot, '$.resolution') IS NULL
+         ORDER BY json_extract(snapshot, '$.finishedAt') LIMIT ?`,
+      )
+      .all(limit) as SnapshotRow[];
+    return rows.flatMap((row) => toActivation(row) ?? []);
+  }
+
   list(limit: number): Activation[] {
     const rows = this.db
       .prepare('SELECT snapshot FROM activations ORDER BY created_at DESC, rowid DESC LIMIT ?')

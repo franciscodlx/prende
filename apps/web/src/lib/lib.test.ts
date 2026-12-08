@@ -66,6 +66,8 @@ describe('formato', () => {
       finishedAt: null,
       detail: null,
       canExtend: false,
+      attempts: 1,
+      resolution: null,
     },
   };
 
@@ -186,15 +188,16 @@ describe('operación', () => {
       revenue: 9,
       revenueText: '$9.00',
       failed: 1,
+      resolved: 2,
       underpaid: 0,
       underpaidAmount: 0,
     };
     const csv = salesCsv({ from: '', to: '', rows: [row], total: { ...row } });
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv.split('\r\n')).toEqual([
-      '﻿Máquina,Id,Ventas,Ingresos (MXN),Fallas,Pagos incompletos,Monto incompleto (MXN)',
-      'Imprime,imprime,2,9.00,1,0,0.00',
-      'Total,,2,9.00,1,0,0.00',
+      `${String.fromCharCode(0xfeff)}Máquina,Id,Ventas,Ingresos (MXN),Fallas sin atender,Fallas atendidas,Pagos incompletos,Monto incompleto (MXN)`,
+      'Imprime,imprime,2,9.00,1,2,0,0.00',
+      'Total,,2,9.00,1,2,0,0.00',
       '',
     ]);
   });

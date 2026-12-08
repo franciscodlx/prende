@@ -2,7 +2,6 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import type { Express } from 'express';
 import request from 'supertest';
-import { expect } from 'vitest';
 import { loadConfig } from '../../src/main/config.js';
 import { buildContainer } from '../../src/main/container.js';
 
@@ -34,7 +33,10 @@ export function boot(env: Record<string, string> = {}) {
     token: (stationId: string) => container.deviceAuth.tokenFor(stationId),
     /** Levanta un servidor real (los streams SSE no se prueban bien con supertest). */
     async listen(): Promise<string> {
-      const server = container.app.listen(0);
+      // En 127.0.0.1 explícito, no en «todas» (::): en macOS otro proceso puede tomar el mismo puerto
+      // en 127.0.0.1 (dirección más específica) y robarse las conexiones de la prueba. Así se veían
+      // 404 vacíos y 400 intermitentes que no venían de nuestra app.
+      const server = container.app.listen(0, '127.0.0.1');
       servers.push(server);
       await new Promise((resolve) => server.once('listening', resolve));
       return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -68,7 +70,8 @@ export async function connectDevice(baseUrl: string, stationId: string, token: s
     headers: { Authorization: `Bearer ${token}` },
     signal: controller.signal,
   });
-  expect(res.status).toBe(200);
+  if (res.status !== 200)
+    throw new Error(`La máquina ${stationId} no pudo conectarse: ${res.status} ${await res.text()}`);
   const commands: WireCommand[] = [];
   const waiters: (() => void)[] = [];
   let hello = false;

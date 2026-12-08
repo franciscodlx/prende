@@ -74,6 +74,11 @@ vez dentro de 8 s, se ignora (no gasta entradas). Después de esos 8 s responde 
 $1. Ya vende; se conecta con «Conectar un celular». Muestra su **Cartel** (QR que se pega en la máquina):
 quien pasa paga desde su propio celular, sin kiosco. Abajo, **Ventas** muestra lo cobrado en la demo.
 
+**2:45 · Nadie se queda sin lo suyo.** En el Motorola (máquina) marca «Simular una falla» y compra:
+el recibo dice «Algo falló». En `/operador` aparece en **Requieren atención**: **Reintentar en la máquina**
+→ se enciende sin cobrar otra vez y el recibo pasa a «¡Listo!». O **Marcar como atendida** → «Devolví el
+dinero en efectivo», y el recibo de la persona dice «Te atendimos».
+
 **2:50 · Falla segura.** Apaga el wifi del Motorola. En el kiosco aparece «Máquina desconectada: no se
 puede cobrar ahora», así que Prende no cobra lo que no puede cumplir. Enciende el wifi y la máquina se
 reconecta sola.

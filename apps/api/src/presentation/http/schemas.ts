@@ -67,3 +67,11 @@ export const salesQuery = z
   .object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) })
   .refine((q) => Date.parse(q.from) < Date.parse(q.to), 'El periodo está al revés')
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 92 * 86_400_000, 'Máximo 92 días por reporte');
+
+export const resolveBody = z.object({
+  note: z
+    .string()
+    .trim()
+    .min(3, 'Escribe qué se hizo, por ejemplo «Devolví $1 en efectivo»')
+    .max(200, 'Nota de 200 caracteres como máximo'),
+});
