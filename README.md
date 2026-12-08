@@ -134,6 +134,14 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
    Además: pantalla siempre encendida, cada máquina instalable como app, «Llévate este recibo» y el
    guion de la demo con el Motorola y el Huawei ([docs/DEMO.md](docs/DEMO.md)). ADR 0009.
 
+5. ✅ **Operación sin código:**
+   - el operador da de alta, edita y pausa máquinas desde `/operador`, sin JSON ni redespliegue;
+   - **cartel imprimible** con QR (`/cartel/:id`): la máquina ya no necesita pantalla, porque quien
+     pasa paga desde su celular;
+   - ventas del día por máquina, con fallas y pagos incompletos, y exportación a CSV.
+
+   ADR 0010.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

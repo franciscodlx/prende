@@ -21,6 +21,7 @@ const DOMAIN_STATUS: Record<DomainError['code'], number> = {
   INVALID_TRANSITION: 409,
   INVALID_CODE: 403,
   INVALID_PHOTO: 422,
+  STATION_PAUSED: 409,
 };
 
 export function errorHandler(logger: Logger) {

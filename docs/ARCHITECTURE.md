@@ -71,6 +71,13 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - Latido `: latido` cada 25 s. El agente reconecta si pasan 60 s sin bytes (`IDLE_TIMEOUT_MS`), con espera
   exponencial de hasta 30 s. Al reconectar recibe de nuevo lo pendiente y deduplica por id.
 
+## Operación (iteración 5)
+
+- `POST /api/admin/stations`, `PUT /api/admin/stations/:id`, `POST /api/admin/stations/:id/pause`
+  `{paused}`: catálogo en SQLite. El id y el tipo no cambian; no se borra, se pausa.
+- `GET /api/admin/sales?from=ISO&to=ISO`: ventas, ingresos, fallas y pagos incompletos por máquina.
+- Pantallas: `/operador/maquinas/nueva`, `/operador/maquinas/:id`, `/cartel/:id` (pública, imprimible).
+
 ## Despliegue
 
 ```

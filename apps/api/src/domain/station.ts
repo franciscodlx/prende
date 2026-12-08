@@ -37,6 +37,8 @@ export interface Station {
   /** Dónde está, en palabras (lo lee el lector de pantalla). */
   place: string;
   offers: Offer[];
+  /** En pausa: no vende (mantenimiento, sin papel). Las recargas de un uso en curso sí se aceptan. */
+  paused?: boolean;
 }
 
 const UNIT_BY_KIND: Record<StationKind, GrantUnit> = {
@@ -46,6 +48,24 @@ const UNIT_BY_KIND: Record<StationKind, GrantUnit> = {
   locker: 'opening',
   session: 'entry',
 };
+
+/** La unidad que compra cada tipo de máquina (hojas, fotos, minutos…). */
+export function unitOf(kind: StationKind): GrantUnit {
+  return UNIT_BY_KIND[kind];
+}
+
+/** «Cabina Plaza Norte» → «cabina-plaza-norte»: el id de la URL del kiosco y del token. */
+export function slugify(name: string): string {
+  const slug = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36)
+    .replace(/-+$/, '');
+  return slug.length >= 2 ? slug : 'maquina';
+}
 
 export function deliveryModeOf(kind: StationKind): DeliveryMode {
   return kind === 'session' ? 'pass' : 'push';

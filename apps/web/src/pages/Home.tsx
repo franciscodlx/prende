@@ -60,7 +60,9 @@ export function Home() {
                   <Link to={`/k/${s.id}`}>{s.name}</Link>
                 </h3>
                 <p className="muted">{s.place}</p>
-                {s.mode === 'push' ? (
+                {s.paused ? (
+                  <span className="live-pill">En pausa</span>
+                ) : s.mode === 'push' ? (
                   <LivePill on={s.online} onText="Lista para usarse" offText="Desconectada" />
                 ) : (
                   <span className="live-pill on">Pase con código</span>

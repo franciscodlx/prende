@@ -60,7 +60,8 @@ export function Kiosk({ stationId }: { stationId: string }) {
     );
   }
 
-  const blocked = station.mode === 'push' && !station.online;
+  const offline = station.mode === 'push' && !station.online;
+  const blocked = station.paused || offline;
 
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -97,7 +98,12 @@ export function Kiosk({ stationId }: { stationId: string }) {
         <h1 id="kiosk-title" tabIndex={-1}>
           {station.name}
         </h1>
-        {station.mode === 'push' && (
+        {station.paused && (
+          <p className="error-banner">
+            Esta máquina está en pausa por mantenimiento. No se puede comprar ahora.
+          </p>
+        )}
+        {!station.paused && station.mode === 'push' && (
           <LivePill
             on={station.online}
             onText="Máquina lista"
@@ -185,9 +191,15 @@ export function Kiosk({ stationId }: { stationId: string }) {
           )}
 
           <button className="primary big-button" type="submit" disabled={busy || blocked}>
-            {busy ? 'Generando cobro…' : blocked ? 'Máquina desconectada' : 'Pagar con CoDi'}
+            {busy
+              ? 'Generando cobro…'
+              : station.paused
+                ? 'Máquina en pausa'
+                : offline
+                  ? 'Máquina desconectada'
+                  : 'Pagar con CoDi'}
           </button>
-          {blocked && (
+          {offline && !station.paused && (
             <p className="hint">
               No te cobramos nada mientras la máquina no esté conectada. Intenta en un minuto.
             </p>

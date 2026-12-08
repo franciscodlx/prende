@@ -7,6 +7,7 @@ import type {
   PaymentLedger,
   PhotoStore,
   PurchaseRepository,
+  StationRepository,
   StoredPhoto,
   UnitOfWork,
   WebhookDelivery,
@@ -14,8 +15,9 @@ import type {
 } from '../../application/ports.js';
 import { Activation, type ActivationSnapshot } from '../../domain/activation.js';
 import type { DeviceCommand } from '../../domain/device-command.js';
-import type { Money } from '../../domain/money.js';
+import { Money } from '../../domain/money.js';
 import { type PaymentChannel, Purchase, type PurchaseSnapshot } from '../../domain/purchase.js';
+import type { GrantUnit, Station, StationKind } from '../../domain/station.js';
 
 type Db = Database.Database;
 
@@ -80,6 +82,13 @@ const MIGRATIONS: readonly string[] = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX activation_photos_age ON activation_photos(created_at);`,
+  // Iteración 5: catálogo editable por el operador (ADR 0010). Se siembra si está vacío.
+  `CREATE TABLE stations (
+     id TEXT PRIMARY KEY,
+     snapshot TEXT NOT NULL,
+     position INTEGER NOT NULL,
+     updated_at TEXT NOT NULL
+   );`,
 ];
 
 export function openDatabase(path: string): Db {
@@ -166,6 +175,18 @@ export class SqlitePurchaseRepository implements PurchaseRepository {
          ORDER BY created_at`,
       )
       .all(cutoff.toISOString()) as SnapshotRow[];
+    return rows.flatMap((row) => toPurchase(row) ?? []);
+  }
+
+  listSettledBetween(from: Date, to: Date): Purchase[] {
+    const rows = this.db
+      .prepare(
+        `SELECT snapshot FROM purchases
+         WHERE status IN ('PAID', 'UNDERPAID')
+           AND json_extract(snapshot, '$.paidAt') >= ? AND json_extract(snapshot, '$.paidAt') < ?
+         ORDER BY json_extract(snapshot, '$.paidAt')`,
+      )
+      .all(from.toISOString(), to.toISOString()) as SnapshotRow[];
     return rows.flatMap((row) => toPurchase(row) ?? []);
   }
 
@@ -395,4 +416,79 @@ export class SqlitePhotoStore implements PhotoStore {
     return this.db.prepare('DELETE FROM activation_photos WHERE created_at < ?').run(cutoff.toISOString())
       .changes;
   }
+}
+
+interface StationRecord {
+  id: string;
+  name: string;
+  kind: StationKind;
+  place: string;
+  paused: boolean;
+  offers: { id: string; label: string; priceCents: number; quantity: number; unit: GrantUnit }[];
+}
+
+/** Catálogo en SQLite: lo edita el operador; el orden de alta se conserva para las pantallas. */
+export class SqliteStationRepository implements StationRepository {
+  constructor(private readonly db: Db) {}
+
+  /** Primera vez (o base nueva): el catálogo de la demo o el de STATIONS_FILE. */
+  seedIfEmpty(stations: Station[]): void {
+    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM stations').get() as { n: number };
+    if (n > 0) return;
+    this.db.transaction(() => {
+      for (const station of stations) this.save(station);
+    })();
+  }
+
+  save(station: Station): void {
+    const record: StationRecord = {
+      id: station.id,
+      name: station.name,
+      kind: station.kind,
+      place: station.place,
+      paused: station.paused ?? false,
+      offers: station.offers.map((o) => ({
+        id: o.id,
+        label: o.label,
+        priceCents: o.price.cents,
+        quantity: o.grant.quantity,
+        unit: o.grant.unit,
+      })),
+    };
+    this.db
+      .prepare(
+        `INSERT INTO stations (id, snapshot, position, updated_at)
+         VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM stations), ?)
+         ON CONFLICT(id) DO UPDATE SET snapshot = excluded.snapshot, updated_at = excluded.updated_at`,
+      )
+      .run(station.id, JSON.stringify(record), new Date().toISOString());
+  }
+
+  list(): Station[] {
+    const rows = this.db.prepare('SELECT snapshot FROM stations ORDER BY position').all() as SnapshotRow[];
+    return rows.map((r) => toStation(r.snapshot));
+  }
+
+  findById(id: string): Station | null {
+    const row = this.db.prepare('SELECT snapshot FROM stations WHERE id = ?').get(id) as
+      SnapshotRow | undefined;
+    return row ? toStation(row.snapshot) : null;
+  }
+}
+
+function toStation(json: string): Station {
+  const r = JSON.parse(json) as StationRecord;
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind,
+    place: r.place,
+    paused: r.paused,
+    offers: r.offers.map((o) => ({
+      id: o.id,
+      label: o.label,
+      price: Money.ofCents(o.priceCents),
+      grant: { quantity: o.quantity, unit: o.unit },
+    })),
+  };
 }

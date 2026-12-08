@@ -4,6 +4,7 @@ import { AdminGate } from '../components/AdminGate';
 import { LivePill } from '../components/bits';
 import { Layout, Link } from '../components/Layout';
 import { PaymentHealth } from '../components/PaymentHealth';
+import { SalesToday } from '../components/SalesToday';
 import { Qr } from '../components/Qr';
 import { useAdminSession } from '../lib/admin-session';
 import { announce } from '../lib/announcer';
@@ -91,6 +92,15 @@ function Dashboard() {
   };
 
   const names = new Map(stations.map((s) => [s.id, s.name]));
+  const togglePause = async (s: StationView) => {
+    try {
+      const updated = await api.pauseStation(s.id, !s.paused);
+      setStations((all) => all.map((x) => (x.id === updated.id ? updated : x)));
+      announce(updated.paused ? `${s.name} en pausa: no vende.` : `${s.name} vuelve a vender.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) reject();
+    }
+  };
   const [pairing, setPairing] = useState<{ name: string; url: string } | null>(null);
   const pairPhone = async (stationId: string, name: string) => {
     const link = await api.deviceLink(stationId);
@@ -106,7 +116,12 @@ function Dashboard() {
           </h1>
           <LivePill on={live} onText="En vivo" offText="Reconectando…" />
         </div>
-        <h2>Máquinas</h2>
+        <div className="row spread">
+          <h2>Máquinas</h2>
+          <Link to="/operador/maquinas/nueva" className="button primary">
+            Agregar máquina
+          </Link>
+        </div>
         <table className="items">
           <caption className="visually-hidden">Estado de cada máquina</caption>
           <thead>
@@ -123,7 +138,15 @@ function Dashboard() {
                   <span aria-hidden="true">{KIND[s.kind].emoji} </span>
                   {s.name}
                 </th>
-                <td>{s.mode === 'pass' ? 'Pase con código' : s.online ? 'Conectada' : 'Desconectada'}</td>
+                <td>
+                  {s.paused
+                    ? 'En pausa: no vende'
+                    : s.mode === 'pass'
+                      ? 'Pase con código'
+                      : s.online
+                        ? 'Conectada'
+                        : 'Desconectada'}
+                </td>
                 <td>
                   <div className="row">
                     <Link to={`/k/${s.id}`}>Kiosco</Link>
@@ -132,6 +155,16 @@ function Dashboard() {
                     </button>
                     <button type="button" className="link" onClick={() => void pairPhone(s.id, s.name)}>
                       Conectar un celular<span className="visually-hidden"> como {s.name}</span>
+                    </button>
+                    <Link to={`/operador/maquinas/${s.id}`}>
+                      Editar<span className="visually-hidden"> {s.name}</span>
+                    </Link>
+                    <Link to={`/cartel/${s.id}`}>
+                      Cartel<span className="visually-hidden"> de {s.name}</span>
+                    </Link>
+                    <button type="button" className="link" onClick={() => void togglePause(s)}>
+                      {s.paused ? 'Reanudar' : 'Pausar'}
+                      <span className="visually-hidden"> {s.name}</span>
                     </button>
                   </div>
                 </td>
@@ -175,6 +208,7 @@ function Dashboard() {
         )}
       </section>
 
+      <SalesToday refreshKey={tick} />
       <PaymentHealth refreshKey={tick} />
     </>
   );

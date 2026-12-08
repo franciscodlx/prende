@@ -59,6 +59,15 @@ export const KIND: Record<Kind, { emoji: string; noun: string; doing: string; do
   session: { emoji: '🎟️', noun: 'Acceso', doing: 'Pase activo', done: 'Usaste todas tus entradas.' },
 };
 
+/** Cómo se cuenta lo que compra cada tipo (para el editor de máquinas). */
+export const UNIT_PLURAL: Record<Kind, string> = {
+  print: 'hojas',
+  photo: 'fotos',
+  time: 'minutos',
+  locker: 'aperturas',
+  session: 'entradas',
+};
+
 /** Frase única del estado de una compra: se muestra en pantalla y se puede leer en voz alta. */
 export function purchaseSentence(p: PurchaseView): string {
   const a = p.activation;

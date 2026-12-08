@@ -3,7 +3,9 @@ import helmet from 'helmet';
 import type { DevicePresence, EventStream } from '../../application/ports.js';
 import type { CreatePurchase } from '../../application/use-cases/create-purchase.js';
 import type { DeviceProtocol } from '../../application/use-cases/device-protocol.js';
+import type { ManageStations } from '../../application/use-cases/manage-stations.js';
 import type { PhotoBooth } from '../../application/use-cases/photos.js';
+import type { SalesReport } from '../../application/use-cases/sales.js';
 import { PHOTO_MAX_BYTES } from '../../domain/photo.js';
 import type { HandlePaymentNotification } from '../../application/use-cases/handle-payment-notification.js';
 import type { GetPaymentDiagnostics } from '../../application/use-cases/payment-diagnostics.js';
@@ -14,7 +16,16 @@ import { bearerOf, requireAdmin } from './auth.js';
 import { errorHandler } from './errors.js';
 import { buildManifest } from './manifest.js';
 import type { Logger } from './logger.js';
-import { ackBody, createPurchaseBody, redeemBody, reportBody, simulateBody } from './schemas.js';
+import {
+  ackBody,
+  createPurchaseBody,
+  pauseBody,
+  redeemBody,
+  reportBody,
+  salesQuery,
+  simulateBody,
+  stationBody,
+} from './schemas.js';
 import { openSse } from './sse.js';
 
 export type SimulatePayment = (input: {
@@ -33,6 +44,8 @@ export interface HttpDeps {
   diagnostics: GetPaymentDiagnostics;
   device: DeviceProtocol;
   photos: PhotoBooth;
+  manageStations: ManageStations;
+  sales: SalesReport;
   presence: DevicePresence;
   deviceTokenFor: (stationId: string) => string;
   events: EventStream;
@@ -249,6 +262,29 @@ export function createHttpApp(deps: HttpDeps): Express {
       token,
       deviceUrl: `${deps.publicBaseUrl}/m/${station.id}#token=${token}`,
     });
+  });
+
+  // ── Catálogo y ventas (iteración 5, ADR 0010) ──
+  const stationView = (id: string) => deps.listStations.one(id);
+  app.post('/api/admin/stations', admin, (req, res) => {
+    const station = deps.manageStations.create(stationBody.parse(req.body));
+    deps.logger.info({ stationId: station.id }, 'máquina dada de alta');
+    res.status(201).json(stationView(station.id));
+  });
+
+  app.put('/api/admin/stations/:id', admin, (req, res) => {
+    const station = deps.manageStations.update(String(req.params['id']), stationBody.parse(req.body));
+    res.json(stationView(station.id));
+  });
+
+  app.post('/api/admin/stations/:id/pause', admin, (req, res) => {
+    const station = deps.manageStations.setPaused(String(req.params['id']), pauseBody.parse(req.body).paused);
+    res.json(stationView(station.id));
+  });
+
+  app.get('/api/admin/sales', admin, (req, res) => {
+    const q = salesQuery.parse(req.query);
+    res.json(deps.sales.execute(new Date(q.from), new Date(q.to)));
   });
 
   app.get('/api/admin/stream', admin, (req, res) => {

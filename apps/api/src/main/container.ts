@@ -1,7 +1,9 @@
 import type { Clock, IdGenerator, PaymentGateway } from '../application/ports.js';
 import { CreatePurchase } from '../application/use-cases/create-purchase.js';
 import { DeviceProtocol } from '../application/use-cases/device-protocol.js';
+import { ManageStations } from '../application/use-cases/manage-stations.js';
 import { PhotoBooth } from '../application/use-cases/photos.js';
+import { SalesReport } from '../application/use-cases/sales.js';
 import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
 import { PaymentApplier } from '../application/use-cases/payment-applier.js';
 import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
@@ -15,6 +17,7 @@ import {
   SqliteCommandOutbox,
   SqlitePaymentLedger,
   SqlitePhotoStore,
+  SqliteStationRepository,
   SqlitePurchaseRepository,
   SqliteUnitOfWork,
   SqliteWebhookInbox,
@@ -46,7 +49,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
   const bus = new InMemoryEventBus((err) => {
     logger.error({ err }, 'oyente de eventos falló');
   });
-  const catalog = StaticCatalog.load(config.stationsFile);
+  const catalog = new SqliteStationRepository(db);
   const presence = new InMemoryPresence();
   const deviceAuth = new HmacDeviceAuth(config.deviceSecret);
 
@@ -55,6 +58,9 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
   const outbox = new SqliteCommandOutbox(db);
   const uow = new SqliteUnitOfWork(db);
   const inbox = new SqliteWebhookInbox(db);
+  // El catálogo vive en la base (lo edita el operador); la primera vez se siembra con el de la demo
+  // o con STATIONS_FILE.
+  catalog.seedIfEmpty(StaticCatalog.load(config.stationsFile).list());
   const photos = new PhotoBooth({
     activations,
     photos: new SqlitePhotoStore(db),
@@ -165,6 +171,8 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       clock,
     }),
     photos,
+    manageStations: new ManageStations(catalog, ids),
+    sales: new SalesReport(catalog, purchases, activations),
     presence,
     deviceTokenFor: (stationId) => deviceAuth.tokenFor(stationId),
     events: bus,

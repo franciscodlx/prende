@@ -1,5 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { audit, buyInKiosk, enterAsOperator, openMachine, payInSimulator } from './helpers';
+
+/** La tabla de máquinas (la de ventas también nombra cada máquina). */
+const machines = (page: Page) => page.getByRole('table', { name: 'Estado de cada máquina' });
 
 test('el operador ve máquinas, activaciones en vivo y las notificaciones del banco', async ({
   page,
@@ -8,10 +11,10 @@ test('el operador ve máquinas, activaciones en vivo y las notificaciones del ba
   await page.goto('/operador');
   await enterAsOperator(page);
   await expect(page.getByRole('heading', { name: 'Operador' })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Imprime al pagar/ })).toBeVisible();
+  await expect(machines(page).getByRole('row', { name: /Imprime al pagar/ })).toBeVisible();
 
   const machine = await openMachine(context, 'imprime');
-  await expect(page.getByRole('row', { name: /Imprime al pagar/ })).toContainText('Conectada', {
+  await expect(machines(page).getByRole('row', { name: /Imprime al pagar/ })).toContainText('Conectada', {
     timeout: 10_000,
   });
 

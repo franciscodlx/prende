@@ -28,6 +28,11 @@ export interface StationCatalog {
   findById(id: string): Station | null;
 }
 
+/** El catálogo que el operador edita desde /operador (iteración 5). */
+export interface StationRepository extends StationCatalog {
+  save(station: Station): void;
+}
+
 // ── Persistencia ─────────────────────────────────────────────────────────────
 // Síncrona a propósito: SQLite embebido (ADR 0004) da transacciones reales y simples.
 
@@ -38,6 +43,8 @@ export interface PurchaseRepository {
   findByProviderTransactionId(transactionId: string): Purchase | null;
   /** Compras sin pagar cuya vigencia (más un margen) aún no vence: candidatas a conciliar. */
   listPendingSince(cutoff: Date): Purchase[];
+  /** Compras pagadas (completas o incompletas) entre dos momentos, por fecha de pago. */
+  listSettledBetween(from: Date, to: Date): Purchase[];
   /** Compras abiertas en una estación desde cierto momento (tope anti-abuso). */
   countSince(stationId: string, since: Date): number;
 }

@@ -164,3 +164,46 @@ describe('tira de la cabina', () => {
     expect(cropTo4x3(640, 480)).toEqual({ sx: 0, sy: 0, sw: 640, sh: 480 });
   });
 });
+
+describe('operación', () => {
+  it('rutas del operador y del cartel', () => {
+    expect(matchRoute('/operador/maquinas/nueva')).toEqual({ name: 'stationEditor', stationId: null });
+    expect(matchRoute('/operador/maquinas/imprime')).toEqual({ name: 'stationEditor', stationId: 'imprime' });
+    expect(matchRoute('/cartel/cowork')).toEqual({ name: 'poster', stationId: 'cowork' });
+    expect(matchRoute('/cartel/')).toEqual({ name: 'notFound' });
+  });
+
+  it('el CSV neutraliza fórmulas, escapa comillas y trae totales', async () => {
+    const { csvCell, salesCsv } = await import('./csv');
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvCell('-2+3')).toBe("'-2+3");
+    expect(csvCell('Cabina, norte')).toBe('"Cabina, norte"');
+    expect(csvCell(-3)).toBe('-3');
+    const row = {
+      stationId: 'imprime',
+      name: 'Imprime',
+      sales: 2,
+      revenue: 9,
+      revenueText: '$9.00',
+      failed: 1,
+      underpaid: 0,
+      underpaidAmount: 0,
+    };
+    const csv = salesCsv({ from: '', to: '', rows: [row], total: { ...row } });
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    expect(csv.split('\r\n')).toEqual([
+      '﻿Máquina,Id,Ventas,Ingresos (MXN),Fallas,Pagos incompletos,Monto incompleto (MXN)',
+      'Imprime,imprime,2,9.00,1,0,0.00',
+      'Total,,2,9.00,1,0,0.00',
+      '',
+    ]);
+  });
+
+  it('el día local va de medianoche a medianoche', async () => {
+    const { dayRange, todayLocal } = await import('./day');
+    const { from, to } = dayRange('2026-12-08');
+    expect(Date.parse(to) - Date.parse(from)).toBe(86_400_000);
+    expect(new Date(from).getHours()).toBe(0);
+    expect(todayLocal(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});

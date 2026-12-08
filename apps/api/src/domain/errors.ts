@@ -18,4 +18,5 @@ export type DomainErrorCode =
   | 'NOT_EXTENDABLE'
   | 'INVALID_TRANSITION'
   | 'INVALID_CODE'
-  | 'INVALID_PHOTO';
+  | 'INVALID_PHOTO'
+  | 'STATION_PAUSED';

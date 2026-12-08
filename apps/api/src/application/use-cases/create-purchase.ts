@@ -63,6 +63,9 @@ export class CreatePurchase {
     const station = catalog.findById(input.stationId);
     if (!station) throw new NotFoundError('Estación');
     const offer = findOffer(station, input.offerId);
+    if (station.paused && !input.extendsActivationId) {
+      throw new DomainError('STATION_PAUSED', 'Esta máquina está en pausa. No te cobramos nada.');
+    }
 
     if (
       config.requireOnlineDevice &&

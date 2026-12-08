@@ -20,7 +20,15 @@ export interface StationView {
   place: string;
   mode: 'push' | 'pass';
   online: boolean;
-  offers: { id: string; label: string; price: number; priceText: string; grantText: string }[];
+  paused: boolean;
+  offers: {
+    id: string;
+    label: string;
+    price: number;
+    priceText: string;
+    quantity: number;
+    grantText: string;
+  }[];
 }
 
 export function toStationView(station: Station, online: boolean): StationView {
@@ -31,11 +39,13 @@ export function toStationView(station: Station, online: boolean): StationView {
     place: station.place,
     mode: deliveryModeOf(station.kind),
     online,
+    paused: station.paused ?? false,
     offers: station.offers.map((o) => ({
       id: o.id,
       label: o.label,
       price: o.price.toPesos(),
       priceText: o.price.format(),
+      quantity: o.grant.quantity,
       grantText: describeGrant(o.grant),
     })),
   };

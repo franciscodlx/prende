@@ -70,6 +70,10 @@ sin apagar. Al terminar, la linterna se apaga sola.
 la cámara». Compra un **pase de 1 entrada** y acerca el QR del recibo: «✔ Adelante». Si lo acercas otra
 vez dentro de 8 s, se ignora (no gasta entradas). Después de esos 8 s responde «Código no válido».
 
+**2:40 · Sin código.** En `/operador` pulsa **Agregar máquina**: «Cabina Hackatón», tipo cabina,
+$1. Ya vende; se conecta con «Conectar un celular». Muestra su **Cartel** (QR que se pega en la máquina):
+quien pasa paga desde su propio celular, sin kiosco. Abajo, **Ventas** muestra lo cobrado en la demo.
+
 **2:50 · Falla segura.** Apaga el wifi del Motorola. En el kiosco aparece «Máquina desconectada: no se
 puede cobrar ahora», así que Prende no cobra lo que no puede cumplir. Enciende el wifi y la máquina se
 reconecta sola.

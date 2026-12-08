@@ -8,6 +8,7 @@ export interface OfferView {
   label: string;
   price: number;
   priceText: string;
+  quantity: number;
   grantText: string;
 }
 
@@ -18,7 +19,33 @@ export interface StationView {
   place: string;
   mode: 'push' | 'pass';
   online: boolean;
+  paused: boolean;
   offers: OfferView[];
+}
+
+export interface StationInput {
+  name: string;
+  kind: Kind;
+  place: string;
+  offers: { id?: string; label: string; price: number; quantity: number }[];
+}
+
+export interface SalesRow {
+  stationId: string;
+  name: string;
+  sales: number;
+  revenue: number;
+  revenueText: string;
+  failed: number;
+  underpaid: number;
+  underpaidAmount: number;
+}
+
+export interface SalesReportView {
+  from: string;
+  to: string;
+  rows: SalesRow[];
+  total: Omit<SalesRow, 'stationId' | 'name'>;
 }
 
 export type ActivationStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
@@ -160,6 +187,18 @@ export const api = {
         admin: true,
       },
     ),
+  createStation: (input: StationInput) =>
+    request<StationView>('/api/admin/stations', { method: 'POST', admin: true, body: input }),
+  updateStation: (id: string, input: StationInput) =>
+    request<StationView>(`/api/admin/stations/${enc(id)}`, { method: 'PUT', admin: true, body: input }),
+  pauseStation: (id: string, paused: boolean) =>
+    request<StationView>(`/api/admin/stations/${enc(id)}/pause`, {
+      method: 'POST',
+      admin: true,
+      body: { paused },
+    }),
+  sales: (from: string, to: string) =>
+    request<SalesReportView>(`/api/admin/sales?from=${enc(from)}&to=${enc(to)}`, { admin: true }),
   operatorStreamUrl: () => `/api/admin/stream?token=${enc(session.token() ?? '')}`,
   paymentDiagnostics: () => request<PaymentDiagnostics>('/api/ops/payments', { admin: true }),
   reconcile: () =>

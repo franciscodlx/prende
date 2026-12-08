@@ -893,3 +893,111 @@ dialog.pair::backdrop {
 dialog.pair .qr {
   margin-inline: auto;
 }
+
+/* ── Iteración 5: operación sin código ─────────────────────────────────────── */
+.kinds {
+  display: grid;
+  gap: 0.6rem;
+}
+.kinds .offer label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+.offer-row {
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-block: 0.75rem;
+}
+.offer-row .row {
+  flex-wrap: wrap;
+}
+.offer-row .row {
+  align-items: flex-end;
+}
+.offer-row .row .field {
+  flex: 1 1 9rem;
+}
+fieldset:disabled .offer label {
+  cursor: not-allowed;
+}
+.field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Cartel imprimible: grande, alto contraste, sin color de fondo (ahorra tinta). */
+.poster {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1.5rem;
+  border: 3px solid var(--color-text);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+.poster h1 {
+  font-size: clamp(2.2rem, 1.6rem + 3vw, 3.4rem);
+  margin: 0;
+}
+.poster-brand {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.poster-lead {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+.poster-url {
+  margin: 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 1.1rem;
+}
+.poster-offers {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  inline-size: min(100%, 26rem);
+  font-size: 1.25rem;
+}
+.poster-offers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.35rem;
+  border-block-end: 1px dashed var(--color-border);
+}
+.poster-steps {
+  text-align: start;
+  font-size: 1.15rem;
+}
+.poster-actions {
+  margin-block-end: 1rem;
+}
+@media print {
+  @page {
+    size: letter;
+    margin: 1.2cm;
+  }
+  .no-print,
+  .sim-banner,
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .poster {
+    border-color: #000;
+    break-inside: avoid;
+  }
+}
