@@ -1,0 +1,267 @@
+import express, { type Express, type Request } from 'express';
+import helmet from 'helmet';
+import type { DevicePresence, EventStream } from '../../application/ports.js';
+import type { CreatePurchase } from '../../application/use-cases/create-purchase.js';
+import type { DeviceProtocol } from '../../application/use-cases/device-protocol.js';
+import type { HandlePaymentNotification } from '../../application/use-cases/handle-payment-notification.js';
+import type { GetPaymentDiagnostics } from '../../application/use-cases/payment-diagnostics.js';
+import type { GetPurchaseView, ListActivations, ListStations } from '../../application/use-cases/views.js';
+import type { DeviceCommand } from '../../domain/device-command.js';
+import type { DomainEvent } from '../../domain/events.js';
+import { bearerOf, requireAdmin } from './auth.js';
+import { errorHandler } from './errors.js';
+import type { Logger } from './logger.js';
+import { ackBody, createPurchaseBody, redeemBody, reportBody, simulateBody } from './schemas.js';
+import { openSse } from './sse.js';
+
+export type SimulatePayment = (input: {
+  purchaseId: string;
+  amount?: number;
+  deliveries?: number;
+}) => Promise<{ transactionId: string; statuses: number[] }>;
+
+export interface HttpDeps {
+  listStations: ListStations;
+  createPurchase: CreatePurchase;
+  getPurchaseView: GetPurchaseView;
+  listActivations: ListActivations;
+  handleNotification: HandlePaymentNotification;
+  reconcile: () => Promise<{ checked: number; applied: number; failed: number }>;
+  diagnostics: GetPaymentDiagnostics;
+  device: DeviceProtocol;
+  presence: DevicePresence;
+  deviceTokenFor: (stationId: string) => string;
+  events: EventStream;
+  adminToken: string;
+  publicBaseUrl: string;
+  logger: Logger;
+  /** Solo en PEY_MODE=simulator. */
+  simulate?: SimulatePayment;
+  /** Directorio de la web compilada (iteración 2). */
+  staticDir?: string;
+}
+
+function headersOf(req: Request): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(req.headers)) out[k.toLowerCase()] = Array.isArray(v) ? v.join(' ') : v;
+  return out;
+}
+
+/** Lo que viaja a la máquina: sin datos de quien pagó. */
+const toWire = (c: DeviceCommand) => ({
+  id: c.id,
+  activationId: c.activationId,
+  action: c.action,
+  ...c.payload,
+  createdAt: c.createdAt.toISOString(),
+});
+
+export function createHttpApp(deps: HttpDeps): Express {
+  const app = express();
+  const admin = requireAdmin(deps.adminToken);
+  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback, uniquelocal');
+  app.use(
+    helmet({
+      // CSP estricta: solo scripts propios; QR como data: URL. Sin upgrade-insecure-requests para
+      // que funcione en http://localhost (en producción TLS lo pone Cloudflare).
+      contentSecurityPolicy: {
+        directives: {
+          'img-src': ["'self'", 'data:'],
+          'script-src': ["'self'", 'https://static.cloudflareinsights.com'],
+          'connect-src': ["'self'", 'https://cloudflareinsights.com'],
+          upgradeInsecureRequests: null,
+        },
+      },
+    }),
+  );
+
+  app.get('/healthz', (_req, res) => {
+    res.json({ ok: true, mode: deps.simulate ? 'simulator' : 'live' });
+  });
+
+  // ── Webhook de Pey: cuerpo CRUDO (la firma se calcula sobre los bytes exactos) ──
+  app.post('/webhooks/pey', express.raw({ type: '*/*', limit: '256kb' }), async (req, res) => {
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+    const result = await deps.handleNotification.execute(raw, headersOf(req));
+    deps.logger.info({ outcome: result.outcome, purchaseId: result.purchaseId }, 'webhook de Pey procesado');
+    if (result.outcome === 'unconfirmed') {
+      // Pey aún no da el cargo como pagado: pedimos reintento en lugar de encender la máquina.
+      res.status(503).set('Retry-After', '30').json({ outcome: result.outcome });
+      return;
+    }
+    res.status(200).json({ outcome: result.outcome });
+  });
+
+  app.use(express.json({ limit: '32kb' }));
+
+  // ── Kiosco (público) ──
+  app.get('/api/stations', (_req, res) => {
+    res.json({ stations: deps.listStations.execute() });
+  });
+
+  app.get('/api/stations/:id', (req, res) => {
+    res.json(deps.listStations.one(req.params.id));
+  });
+
+  app.post('/api/purchases', async (req, res) => {
+    const body = createPurchaseBody.parse(req.body);
+    const purchase = await deps.createPurchase.execute({
+      stationId: body.stationId,
+      offerId: body.offerId,
+      channel: body.channel === 'qr' ? 'CODI_QR' : 'CODI_PUSH',
+      ...(body.phone ? { phone: body.phone } : {}),
+      ...(body.extendsActivationId ? { extendsActivationId: body.extendsActivationId } : {}),
+    });
+    res.status(201).json({
+      purchase: deps.getPurchaseView.execute(purchase.id),
+      receiptUrl: `${deps.publicBaseUrl}/r/${purchase.id}`,
+    });
+  });
+
+  // ── Recibo privado (el id es un UUID inadivinable) ──
+  app.get('/api/purchases/:id', (req, res) => {
+    res.json(deps.getPurchaseView.execute(req.params.id));
+  });
+
+  app.get('/api/purchases/:id/stream', (req, res) => {
+    const id = req.params.id;
+    const initial = deps.getPurchaseView.execute(id); // 404 antes de abrir el stream
+    let unsubscribe = () => undefined as unknown;
+    const send = openSse(req, res, () => unsubscribe());
+    send('purchase', initial);
+    let activationId = initial.activation?.id ?? initial.extendsActivationId;
+    unsubscribe = deps.events.subscribe((event) => {
+      const mine =
+        event.purchaseId === id || ('activationId' in event && event.activationId === activationId);
+      if (!mine) return;
+      const view = deps.getPurchaseView.execute(id);
+      activationId = view.activation?.id ?? activationId;
+      send('domain', redactForPublic(event));
+      send('purchase', view);
+    });
+  });
+
+  // ── Máquina: token propio de su estación (Bearer o ?token=) ──
+  app.get('/api/devices/:stationId/stream', (req, res) => {
+    const { stationId } = req.params;
+    deps.device.authenticate(stationId, bearerOf(req));
+    const leave = deps.presence.connect(stationId);
+    let unsubscribe = () => undefined as unknown;
+    const send = openSse(req, res, () => {
+      unsubscribe();
+      leave();
+    });
+    deps.logger.info({ stationId }, 'máquina conectada');
+    send('hello', { stationId, serverTime: new Date().toISOString() });
+    // Entrega «al menos una vez»: todo lo pendiente al conectar; la máquina deduplica por id.
+    for (const command of deps.device.pending(stationId)) send('command', toWire(command));
+    unsubscribe = deps.events.subscribe((event) => {
+      if (event.stationId !== stationId) return;
+      if (event.type === 'CommandIssued') {
+        const command = deps.device.pending(stationId).find((c) => c.id === event.commandId);
+        if (command) send('command', toWire(command));
+      } else if (event.type === 'PassRedeemed') {
+        send('domain', redactForPublic(event));
+      }
+    });
+  });
+
+  const device = (req: Request): string => {
+    const stationId = String(req.params['stationId']);
+    deps.device.authenticate(stationId, bearerOf(req));
+    return stationId;
+  };
+
+  app.post('/api/devices/:stationId/commands/:commandId/ack', (req, res) => {
+    const stationId = device(req);
+    const body = ackBody.parse(req.body);
+    res.json(deps.device.ack(stationId, req.params.commandId, body.result, body.detail));
+  });
+
+  app.post('/api/devices/:stationId/activations/:activationId/report', (req, res) => {
+    const stationId = device(req);
+    const body = reportBody.parse(req.body);
+    deps.device.report(stationId, req.params.activationId, body.outcome, body.detail);
+    res.status(204).end();
+  });
+
+  app.post('/api/devices/:stationId/redeem', (req, res) => {
+    const stationId = device(req);
+    res.json(deps.device.redeem(stationId, redeemBody.parse(req.body).code.trim()));
+  });
+
+  // ── Operador ──
+  app.get('/api/admin/activations', admin, (_req, res) => {
+    res.json({ activations: deps.listActivations.execute() });
+  });
+
+  app.get('/api/admin/stations/:id/device', admin, (req, res) => {
+    const station = deps.listStations.one(String(req.params['id']));
+    const token = deps.deviceTokenFor(station.id);
+    res.json({
+      stationId: station.id,
+      token,
+      deviceUrl: `${deps.publicBaseUrl}/m/${station.id}#token=${token}`,
+    });
+  });
+
+  app.get('/api/admin/stream', admin, (req, res) => {
+    let unsubscribe = () => undefined as unknown;
+    const send = openSse(req, res, () => unsubscribe());
+    send('activations', deps.listActivations.execute());
+    unsubscribe = deps.events.subscribe((event) => {
+      send('domain', redactForPublic(event));
+      send('activations', deps.listActivations.execute());
+    });
+  });
+
+  // ── Diagnóstico: ¿están llegando las notificaciones del banco? ──
+  app.get('/api/ops/payments', admin, (_req, res) => {
+    res.json({ mode: deps.simulate ? 'simulator' : 'live', ...deps.diagnostics.execute() });
+  });
+
+  app.post('/api/ops/reconcile', admin, async (_req, res) => {
+    res.json(await deps.reconcile());
+  });
+
+  // ── Simulador (sin dinero real) ──
+  const simulate = deps.simulate;
+  if (simulate) {
+    app.post('/dev/pey/simulate', async (req, res) => {
+      res.json(await simulate(simulateBody.parse(req.body)));
+    });
+  }
+
+  if (deps.staticDir) {
+    const dir = deps.staticDir;
+    // Los assets llevan hash en el nombre (inmutables); index.html siempre se revalida tras un deploy.
+    app.use(
+      express.static(dir, {
+        index: false,
+        setHeaders: (res, path) => {
+          res.setHeader(
+            'Cache-Control',
+            path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+          );
+        },
+      }),
+    );
+    app.get(/^\/(?!api\/|webhooks\/|dev\/).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile('index.html', { root: dir });
+    });
+  }
+
+  app.use(errorHandler(deps.logger));
+  return app;
+}
+
+/** Los eventos van a pantallas: sin identificadores de transacción bancaria. */
+function redactForPublic(event: DomainEvent): Omit<DomainEvent, 'transactionId'> {
+  if ('transactionId' in event) {
+    const { transactionId: _omit, ...rest } = event;
+    return rest;
+  }
+  return event;
+}

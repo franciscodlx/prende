@@ -1,0 +1,76 @@
+# Arquitectura
+
+Monorepo pnpm con dos aplicaciones:
+
+- `apps/api` — servidor (Node 22 + Express 5 + SQLite). Clean Architecture con fronteras que ESLint hace cumplir.
+- `apps/device` — agente que corre junto a cada máquina. Sin dependencias de runtime.
+
+## Capas de la API
+
+```
+main ──▶ presentation (HTTP, SSE) ──▶ application (casos de uso, puertos) ──▶ domain
+   └───▶ infrastructure (SQLite, Pey, catálogo, sistema) ──┘
+```
+
+| Capa           | Contenido                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| domain         | `Money`, `Station`/`Offer`/`Grant`, `Purchase`, `Activation`, `DeviceCommand`, eventos                         |
+| application    | `CreatePurchase`, `HandlePaymentNotification`, `PaymentApplier`, `ReconcilePayments`, `DeviceProtocol`, vistas |
+| infrastructure | repositorios SQLite, `PeyHttpGateway`, `PeySimulator`, `StandardWebhooks`, catálogo, `HmacDeviceAuth`          |
+| presentation   | rutas Express, SSE, mapeo de errores a HTTP                                                                    |
+| main           | configuración (zod) y raíz de composición                                                                      |
+
+## Flujo principal
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant K as Kiosco / persona
+  participant A as API Prende
+  participant P as Pey
+  participant B as Banco (app)
+  participant M as Máquina (agente)
+  M->>A: GET /api/devices/:estación/stream (token de estación)
+  K->>A: POST /api/purchases {estación, oferta, qr|push}
+  A->>A: ¿máquina conectada? si no → 409, no se cobra
+  A->>P: POST /codi/qr (o /codi/pn) con metadata {purchaseId, stationId}
+  P-->>K: QR en pantalla / notificación al celular
+  B->>P: paga
+  P->>A: webhook codi.*.payment_received (Standard Webhooks)
+  A->>A: verifica firma · dedupe webhook-id
+  A->>P: GET /transaction/{id} → PAID
+  A->>A: UNA transacción: libro de cargos + activación + orden en bandeja de salida
+  A-->>M: event: command (activate)
+  M->>M: enciende (ACTIVATE_CMD) · guarda id cumplido
+  M->>A: POST .../commands/:id/ack {ok}  → RUNNING (el tiempo empieza aquí)
+  M->>A: POST .../activations/:id/report {done} → DONE
+  A-->>K: recibo en vivo (SSE)
+```
+
+## Las barreras contra «cumplir dos veces»
+
+| Capa       | Mecanismo                                                | Frena                               |
+| ---------- | -------------------------------------------------------- | ----------------------------------- |
+| Webhook    | `webhook_inbox` (PK `webhook-id`)                        | reintentos de Pey                   |
+| Pago       | `payment_ledger` (PK `transactionId`)                    | webhook + conciliación a la vez     |
+| Compra     | `Purchase.applyPayment` solo desde `AWAITING_PAYMENT`    | segundo cargo distinto (se reporta) |
+| Activación | `activations.purchase_id UNIQUE`                         | cualquier carrera restante          |
+| Máquina    | ids cumplidos persistidos en el agente + ack idempotente | reentrega de órdenes al reconectar  |
+
+Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los eventos se publican después del commit.
+
+## Protocolo de máquina
+
+- Autenticación: `Authorization: Bearer <HMAC-SHA256(DEVICE_SECRET, "prende-device:" + estación)>`.
+- `GET /api/devices/:estación/stream` (SSE): `hello`, luego todas las órdenes `PENDING` y las nuevas.
+- `POST /api/devices/:estación/commands/:id/ack` `{result: ok|failed, detail?}` (idempotente).
+- `POST /api/devices/:estación/activations/:id/report` `{outcome: done|failed, detail?}`.
+- `POST /api/devices/:estación/redeem` `{code}` — solo pases.
+
+## Puertos
+
+| Puerto | Uso                           |
+| ------ | ----------------------------- |
+| 7260   | API (y web, iteración 2)      |
+| 7261   | Vite dev (iteración 2)        |
+| 7269   | servidor de E2E (iteración 2) |

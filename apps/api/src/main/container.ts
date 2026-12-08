@@ -1,0 +1,169 @@
+import type { Clock, IdGenerator, PaymentGateway } from '../application/ports.js';
+import { CreatePurchase } from '../application/use-cases/create-purchase.js';
+import { DeviceProtocol } from '../application/use-cases/device-protocol.js';
+import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
+import { PaymentApplier } from '../application/use-cases/payment-applier.js';
+import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
+import { ReconcilePayments } from '../application/use-cases/reconcile-payments.js';
+import { GetPurchaseView, ListActivations, ListStations } from '../application/use-cases/views.js';
+import { StaticCatalog } from '../infrastructure/catalog/catalog.js';
+import { InMemoryEventBus } from '../infrastructure/events/in-memory-event-bus.js';
+import {
+  openDatabase,
+  SqliteActivationRepository,
+  SqliteCommandOutbox,
+  SqlitePaymentLedger,
+  SqlitePurchaseRepository,
+  SqliteUnitOfWork,
+  SqliteWebhookInbox,
+} from '../infrastructure/persistence/sqlite.js';
+import { PeyHttpGateway } from '../infrastructure/pey/pey-http-gateway.js';
+import { PeyNotificationReader } from '../infrastructure/pey/pey-notification-reader.js';
+import { PeySimulator, type WebhookDelivery } from '../infrastructure/pey/pey-simulator.js';
+import { StandardWebhooks } from '../infrastructure/pey/standard-webhooks.js';
+import { cryptoIds, HmacDeviceAuth, InMemoryPresence, systemClock } from '../infrastructure/system/system.js';
+import { createHttpApp, type SimulatePayment } from '../presentation/http/app.js';
+import type { Logger } from '../presentation/http/logger.js';
+import type { AppConfig } from './config.js';
+
+export interface ContainerOverrides {
+  /** Cómo entrega el simulador sus webhooks (por defecto, HTTP a este mismo servidor). */
+  deliver?: WebhookDelivery;
+  /** Pasarela alternativa (pruebas del modo live con un doble). */
+  gateway?: PaymentGateway;
+  clock?: Clock;
+  ids?: IdGenerator;
+}
+
+/** Raíz de composición: el único lugar que conoce todas las piezas concretas. */
+export function buildContainer(config: AppConfig, logger: Logger, overrides: ContainerOverrides = {}) {
+  const db = openDatabase(config.databasePath);
+  const clock = overrides.clock ?? systemClock;
+  const ids = overrides.ids ?? cryptoIds;
+  const signer = new StandardWebhooks(config.peyWebhookSecret);
+  const bus = new InMemoryEventBus((err) => {
+    logger.error({ err }, 'oyente de eventos falló');
+  });
+  const catalog = StaticCatalog.load(config.stationsFile);
+  const presence = new InMemoryPresence();
+  const deviceAuth = new HmacDeviceAuth(config.deviceSecret);
+
+  const purchases = new SqlitePurchaseRepository(db);
+  const activations = new SqliteActivationRepository(db);
+  const outbox = new SqliteCommandOutbox(db);
+  const uow = new SqliteUnitOfWork(db);
+  const inbox = new SqliteWebhookInbox(db);
+
+  const deliver: WebhookDelivery =
+    overrides.deliver ??
+    (async (body, headers) => {
+      const res = await fetch(`http://127.0.0.1:${config.port}/webhooks/pey`, {
+        method: 'POST',
+        body,
+        headers,
+      });
+      return { status: res.status };
+    });
+
+  const simulator =
+    config.peyMode === 'simulator' && !overrides.gateway
+      ? new PeySimulator(signer, deliver, () => clock.now())
+      : undefined;
+  const gateway: PaymentGateway =
+    overrides.gateway ??
+    simulator ??
+    new PeyHttpGateway({ baseUrl: config.peyBaseUrl, apiKey: config.peyApiKey });
+
+  const applier = new PaymentApplier({
+    purchases,
+    activations,
+    outbox,
+    ledger: new SqlitePaymentLedger(db),
+    ids,
+    clock,
+  });
+  const handleNotification = new HandlePaymentNotification({
+    reader: new PeyNotificationReader(signer, () => clock.now()),
+    gateway,
+    purchases,
+    inbox,
+    uow,
+    publisher: bus,
+    applier,
+    confirmWithProvider: config.confirmTransactions,
+  });
+  const diagnostics = new GetPaymentDiagnostics(inbox);
+  const reconcile = new ReconcilePayments({
+    gateway,
+    purchases,
+    uow,
+    publisher: bus,
+    applier,
+    clock,
+    graceSeconds: config.reconcileGraceSeconds,
+    onError: (purchase, err) => {
+      logger.warn({ err, purchaseId: purchase.id }, 'conciliación: no se pudo consultar a Pey');
+    },
+  });
+  const runReconcile = async () => {
+    const result = await reconcile.execute();
+    diagnostics.recordReconcile(clock.now(), result);
+    if (result.applied > 0) logger.info(result, 'conciliación aplicó pagos que no llegaron por webhook');
+    return result;
+  };
+
+  const simulate: SimulatePayment | undefined = simulator
+    ? async ({ purchaseId, amount, deliveries }) => {
+        const purchase = purchases.findById(purchaseId);
+        const ref = purchase?.providerRef.codiQrId ?? purchase?.providerRef.transactionId;
+        if (!ref) throw new Error('Compra desconocida');
+        return simulator.pay({
+          ref,
+          ...(amount === undefined ? {} : { amount }),
+          ...(deliveries === undefined ? {} : { deliveries }),
+        });
+      }
+    : undefined;
+
+  const app = createHttpApp({
+    listStations: new ListStations(catalog, presence),
+    createPurchase: new CreatePurchase({
+      catalog,
+      purchases,
+      activations,
+      presence,
+      gateway,
+      ids,
+      clock,
+      config: {
+        expiresInSeconds: config.paymentExpirationSeconds,
+        requireOnlineDevice: config.requireOnlineDevice,
+        maxPurchasesPerMinute: config.maxPurchasesPerMinute,
+      },
+    }),
+    getPurchaseView: new GetPurchaseView(catalog, purchases, activations, clock),
+    listActivations: new ListActivations(activations, clock),
+    handleNotification,
+    reconcile: runReconcile,
+    diagnostics,
+    device: new DeviceProtocol({
+      catalog,
+      auth: deviceAuth,
+      activations,
+      outbox,
+      uow,
+      publisher: bus,
+      clock,
+    }),
+    presence,
+    deviceTokenFor: (stationId) => deviceAuth.tokenFor(stationId),
+    events: bus,
+    adminToken: config.adminToken,
+    publicBaseUrl: config.publicBaseUrl,
+    logger,
+    ...(simulate ? { simulate } : {}),
+    ...(config.webDist ? { staticDir: config.webDist } : {}),
+  });
+
+  return { app, db, bus, signer, simulator, deviceAuth, catalog, reconcile: runReconcile };
+}

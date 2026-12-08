@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/.data
+**/*.db*
+.env
+.env.*
+!.env.example
+.git
+.husky
+e2e
+test-results
+playwright-report
+docs

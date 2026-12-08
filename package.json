@@ -1,0 +1,37 @@
+{
+  "name": "prende",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prende: pagas con CoDi y la máquina se enciende sola. Un motor para imprimir al pagar, cabina de retratos, tiempo de uso, casillero de recogida y acceso por sesión. Hackatón México 2026 con la API de Pey.",
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "prepare": "husky || true",
+    "dev": "pnpm --filter @prende/api dev",
+    "device": "pnpm --filter @prende/device start",
+    "device:token": "pnpm --filter @prende/api device:token",
+    "demo": "pnpm --filter @prende/api demo",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "22.20.7",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}": "prettier --write"
+  }
+}

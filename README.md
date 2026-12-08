@@ -1,0 +1,92 @@
+# Prende ⚡ — pagas con CoDi y la máquina se enciende sola
+
+Hackatón México 2026 · reto **«Servicios que se activan solos»** con la API de [Pey](https://docs.pey.mx).
+
+Un solo motor cubre los cinco casos del reto, porque son la misma idea con otra unidad:
+**el pago compra una cantidad de algo que una máquina entrega sola.**
+
+| Caso del reto            | Estación demo | Lo que compra el pago | Cómo se entrega                           |
+| ------------------------ | ------------- | --------------------- | ----------------------------------------- |
+| 06 Imprime al pagar      | `imprime`     | hojas                 | orden a la impresora                      |
+| 07 Cabina de retratos    | `retratos`    | fotos                 | orden a la cabina                         |
+| 08 Tiempo de uso         | `lavadora-3`  | minutos (recargables) | orden + reloj que corre al encender       |
+| 09 Casillero de recogida | `casillero-a` | una apertura          | orden al relé de la puerta                |
+| 10 Acceso por sesión     | `cowork`      | entradas              | código de 6 dígitos que valida la entrada |
+
+## Lo que lo hace distinto
+
+- **Confirmado en el servidor, cumplido una sola vez.** Firma Standard Webhooks sobre el cuerpo crudo,
+  re-consulta `GET /transaction/{id}` en Pey, libro de cargos por `transactionId`, una activación por
+  compra y deduplicación por `webhook-id`. Tres entregas del mismo webhook = una impresión (lo prueba `pnpm demo`).
+- **No te cobra si la máquina no puede cumplir.** Si la máquina está desconectada, el kiosco no emite el cobro.
+- **Ni un corte de red pierde una activación.** La orden se guarda en la misma transacción que el pago
+  (bandeja de salida) y se entrega «al menos una vez»; la máquina deduplica y confirma.
+- **Tu tiempo empieza cuando la máquina enciende**, no cuando pagas. Y puedes **recargar minutos mientras corre**.
+- **Si el webhook se pierde, la conciliación lo encuentra** preguntándole a Pey cada 20 s.
+- **Cualquier aparato se vuelve máquina Prende**: el agente (`apps/device`) ejecuta un comando real
+  (`lp`, un relé en una Raspberry Pi, un enchufe inteligente) y funciona detrás de NAT (solo conexiones salientes).
+- **Accesible** (iteración 2): kiosco con voz, alto contraste, sin tiempo límite oculto y pago por QR o
+  notificación al celular para quien no puede escanear.
+
+## Empezar en 1 minuto (simulador, sin dinero real)
+
+```bash
+pnpm install
+cp .env.example .env        # PEY_MODE=simulator por defecto
+pnpm dev                    # API en http://localhost:7260
+pnpm demo                   # en otra terminal: compra, paga 3 veces, enciende 1 vez
+pnpm demo lavadora-3        # tiempo de uso
+```
+
+Conecta una máquina «de verdad» (el agente):
+
+```bash
+pnpm device:token casillero-a                       # imprime DEVICE_TOKEN=...
+DEVICE_TOKEN=... ACTIVATE_CMD='say "casillero abierto"' pnpm device casillero-a
+```
+
+## Modo live (dinero real) — dónde va tu API key de Pey
+
+Todo vive en **`.env` en la raíz del repo** (está en `.gitignore`; nunca se commitea):
+
+```bash
+PEY_MODE=live
+PEY_API_KEY=...             # portal.pey.mx → Desarrollador → API Keys
+PEY_WEBHOOK_SECRET=whsec_...# se muestra UNA vez al crear el webhook
+ADMIN_TOKEN=$(openssl rand -base64 24)
+DEVICE_SECRET=$(openssl rand -base64 24)
+PUBLIC_BASE_URL=https://prende.franciscodlx.dev
+```
+
+- Pey permite **un webhook por API key**: crea una API key propia para Prende y apunta su webhook a
+  `https://prende.franciscodlx.dev/webhooks/pey`.
+- Pey **no tiene sandbox**: prueba con las ofertas de $1 del catálogo demo.
+- En el homelab el `.env` se copia al servidor con el script de despliegue (iteración 3), nunca por git.
+
+## Comandos
+
+| Comando                                   | Qué hace                                                       |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                                | API en modo watch (puerto 7260)                                |
+| `pnpm demo [estación]`                    | recorrido completo contra el servidor                          |
+| `pnpm device <estación>`                  | agente de máquina (`DEVICE_TOKEN`, `ACTIVATE_CMD`, `STOP_CMD`) |
+| `pnpm device:token <estación>`            | token de la máquina de una estación                            |
+| `pnpm check`                              | tipos + lint + formato + pruebas (lo corre husky en pre-push)  |
+| `pnpm --filter @prende/api test:coverage` | cobertura (umbral 85 % líneas)                                 |
+
+## Roadmap por iteraciones
+
+1. ✅ **Núcleo** — dominio de las 5 máquinas, cobro CoDi (QR y notificación), webhook verificado,
+   idempotencia en capas, protocolo de máquina (SSE + ack + token por estación), recargas de tiempo,
+   pases con código, conciliación, simulador de Pey, agente de máquina, pruebas, ADR 0001–0006.
+2. ⏳ **Web accesible** — kiosco por estación (`/k/:estación`), recibo en vivo (`/r/:id`), máquina virtual en
+   el navegador (`/m/:estación`, para usar un celular o tablet viejo como pantalla de la máquina) y tablero del
+   operador con diagnóstico de notificaciones; Playwright + axe.
+3. ⏳ **Homelab** — Dockerfile, compose y despliegue en nitro-lab detrás del túnel de Cloudflare; CI.
+4. ⏳ **Hardware real y demo** — impresión real por CUPS (`lp`), relé por GPIO, guion de la demo y prueba
+   del cargo de $1 con Pey en vivo.
+
+## Documentación
+
+- [Arquitectura](docs/ARCHITECTURE.md)
+- [Decisiones (ADR)](docs/adr/)
