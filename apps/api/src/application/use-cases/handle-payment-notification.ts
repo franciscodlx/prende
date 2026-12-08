@@ -4,6 +4,7 @@ import type {
   EventPublisher,
   NotificationReader,
   PaymentGateway,
+  PaymentTrace,
   PurchaseRepository,
   UnitOfWork,
   VerifiedNotification,
@@ -32,6 +33,9 @@ export interface HandlePaymentNotificationDeps {
   uow: UnitOfWork;
   publisher: EventPublisher;
   applier: PaymentApplier;
+  /** Rayos X de cada compra (ADR 0014). */
+  trace: PaymentTrace;
+  clock: { now(): Date };
   /** Re-consultar la transacción en Pey antes de cumplir (ADR 0002). */
   confirmWithProvider: boolean;
 }
@@ -55,7 +59,10 @@ export class HandlePaymentNotification {
     const { reader, inbox, uow } = this.deps;
     const notification = reader.read(rawBody, headers);
 
-    if (inbox.has(notification.deliveryId)) return { outcome: 'duplicate', events: [] };
+    if (inbox.has(notification.deliveryId)) {
+      this.note(notification, 'webhook_duplicate');
+      return { outcome: 'duplicate', events: [] };
+    }
 
     if (notification.kind === 'other') {
       uow.run(() => {
@@ -68,14 +75,33 @@ export class HandlePaymentNotification {
     if (this.deps.confirmWithProvider) {
       const tx = await this.deps.gateway.getTransaction(notification.transactionId);
       // Sin registrar en la bandeja: si Pey reintenta, se vuelve a confirmar.
-      if (tx?.status !== 'PAID') return { outcome: 'unconfirmed', events: [] };
+      if (tx?.status !== 'PAID') {
+        this.note(notification, 'webhook_unconfirmed', { status: tx?.status ?? 'NOT_FOUND' });
+        return { outcome: 'unconfirmed', events: [] };
+      }
       amount = tx.amount;
     }
 
     const result = uow.run((): NotificationResult => {
       // Re-chequeo dentro de la transacción: dos entregas simultáneas no pasan ambas.
-      if (inbox.has(notification.deliveryId)) return { outcome: 'duplicate', events: [] };
+      if (inbox.has(notification.deliveryId)) {
+        this.note(notification, 'webhook_duplicate');
+        return { outcome: 'duplicate', events: [] };
+      }
       const purchase = this.match(notification);
+      if (purchase) {
+        this.deps.trace.record({
+          purchaseId: purchase.id,
+          at: this.deps.clock.now(),
+          step: 'webhook_received',
+          data: {
+            deliveryId: notification.deliveryId,
+            transactionId: notification.transactionId,
+            confirmedWithProvider: this.deps.confirmWithProvider,
+            amountCents: amount.cents,
+          },
+        });
+      }
       const applied: NotificationResult = purchase
         ? this.deps.applier.apply(purchase, {
             transactionId: notification.transactionId,
@@ -84,11 +110,31 @@ export class HandlePaymentNotification {
             paidAt: notification.paidAt,
           })
         : { outcome: 'unmatched', events: [] };
+      // Otro webhook-id con el MISMO cargo: lo detiene el libro de cargos (segunda barrera).
+      if (purchase && applied.outcome === 'duplicate') {
+        this.note(notification, 'ledger_duplicate', {}, purchase);
+      }
       inbox.record(notification.deliveryId, notification.eventType, applied.outcome);
       return applied;
     });
     this.deps.publisher.publish(result.events);
     return result;
+  }
+
+  /** Deja constancia en el diario de la compra, si se puede casar (si no, no hay a quién anotarle). */
+  private note(
+    n: VerifiedNotification,
+    step: string,
+    data: Record<string, unknown> = {},
+    purchase: Purchase | null = n.kind === 'payment_received' ? this.match(n) : null,
+  ): void {
+    if (!purchase) return;
+    this.deps.trace.record({
+      purchaseId: purchase.id,
+      at: this.deps.clock.now(),
+      step,
+      data: { deliveryId: n.deliveryId, ...data },
+    });
   }
 
   /** Casa el pago con nuestra compra: primero por metadata propia, luego por las referencias de Pey. */

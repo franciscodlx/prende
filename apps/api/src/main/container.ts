@@ -7,6 +7,7 @@ import { PhotoBooth } from '../application/use-cases/photos.js';
 import { SalesReport } from '../application/use-cases/sales.js';
 import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
 import { PaymentApplier } from '../application/use-cases/payment-applier.js';
+import { GetPaymentTrace } from '../application/use-cases/payment-trace.js';
 import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
 import { StationLine } from '../application/use-cases/station-line.js';
 import { ReconcilePayments } from '../application/use-cases/reconcile-payments.js';
@@ -18,6 +19,7 @@ import {
   SqliteActivationRepository,
   SqliteCommandOutbox,
   SqlitePaymentLedger,
+  SqlitePaymentTrace,
   SqlitePhotoStore,
   SqliteStationRepository,
   SqlitePurchaseRepository,
@@ -66,6 +68,12 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
   const outbox = new SqliteCommandOutbox(db);
   const uow = new SqliteUnitOfWork(db);
   const inbox = new SqliteWebhookInbox(db);
+  // Rayos X (ADR 0014): cada hecho del dominio queda en el diario de su compra, después del commit.
+  const trace = new SqlitePaymentTrace(db);
+  bus.subscribe((event) => {
+    const { type, purchaseId, occurredAt, stationId: _s, ...data } = event;
+    trace.record({ purchaseId, at: occurredAt, step: type, data });
+  });
   // El catálogo vive en la base (lo edita el operador); la primera vez se siembra con el de la demo
   // o con STATIONS_FILE.
   catalog.seedIfEmpty(StaticCatalog.load(config.stationsFile).list());
@@ -115,6 +123,8 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     uow,
     publisher: bus,
     applier,
+    trace,
+    clock,
     confirmWithProvider: config.confirmTransactions,
   });
   const diagnostics = new GetPaymentDiagnostics(inbox);
@@ -125,6 +135,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     publisher: bus,
     applier,
     clock,
+    trace,
     graceSeconds: config.reconcileGraceSeconds,
     onError: (purchase, err) => {
       logger.warn({ err, purchaseId: purchase.id }, 'conciliación: no se pudo consultar a Pey');
@@ -169,6 +180,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       },
       line,
       phones: new HmacPhoneFingerprint(config.deviceSecret),
+      trace,
     }),
     getPurchaseView: new GetPurchaseView(
       catalog,
@@ -182,6 +194,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     handleNotification,
     reconcile: runReconcile,
     diagnostics,
+    paymentTrace: new GetPaymentTrace({ purchases, catalog, trace }),
     device: new DeviceProtocol({
       catalog,
       auth: deviceAuth,

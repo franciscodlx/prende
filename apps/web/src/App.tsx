@@ -10,6 +10,7 @@ import { Operator } from './pages/Operator';
 import { Poster } from './pages/Poster';
 import { Receipt } from './pages/Receipt';
 import { StationEditor } from './pages/StationEditor';
+import { XRay } from './pages/XRay';
 
 export function App() {
   const route = matchRoute(usePath());
@@ -40,6 +41,8 @@ function screen(route: Route, info: ServerInfo | null) {
       return <Machine key={route.stationId} stationId={route.stationId} />;
     case 'stationEditor':
       return <StationEditor key={route.stationId ?? 'nueva'} stationId={route.stationId} />;
+    case 'xray':
+      return <XRay key={route.ref} reference={route.ref} />;
     case 'poster':
       return <Poster key={route.stationId} stationId={route.stationId} />;
     case 'notFound':

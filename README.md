@@ -164,6 +164,11 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
    Al llegar al tope, el kiosco lo explica y cambia solo a pagar con QR. ADR 0013.
 
+9. ✅ **Rayos X de un pago** — el operador escribe la referencia del recibo y ve, en vivo, qué hizo
+   Prende por dentro: el cobro, cada aviso del banco (también los repetidos que se descartaron), la
+   confirmación con Pey, el pago aplicado una vez, la orden a la máquina y lo que respondió. Cada paso
+   dice qué barrera contra «cumplir dos veces» actuó. `pnpm demo` imprime el enlace. ADR 0014.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

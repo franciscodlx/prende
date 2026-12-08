@@ -11,6 +11,7 @@ import { useAdminSession } from '../lib/admin-session';
 import { announce } from '../lib/announcer';
 import { formatTime, KIND } from '../lib/format';
 import { useEventSource } from '../lib/use-event-source';
+import { Search } from './XRay';
 
 const STATUS: Record<ActivationView['status'], string> = {
   WAITING: 'En fila (máquina ocupada)',
@@ -197,6 +198,7 @@ function Dashboard() {
 
       <section className="card" aria-labelledby="act-title">
         <h2 id="act-title">Activaciones recientes</h2>
+        <Search />
         {activations === null ? (
           <p className="muted">Cargando…</p>
         ) : activations.length === 0 ? (
@@ -214,6 +216,13 @@ function Dashboard() {
                   {a.detail ? ` (${a.detail})` : ''}
                 </span>
                 {a.startedAt && <span className="muted">Desde {formatTime(a.startedAt)}</span>}
+                <Link to={`/operador/rayos-x/${a.purchaseId}`}>
+                  Rayos X
+                  <span className="visually-hidden">
+                    {' '}
+                    de {names.get(a.stationId) ?? a.stationId} · {a.grantText}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

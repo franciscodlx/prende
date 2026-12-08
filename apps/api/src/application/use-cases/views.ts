@@ -57,6 +57,8 @@ export function toStationView(station: Station, online: boolean, line: LineInfo 
 
 export interface ActivationView {
   id: string;
+  /** Compra original: enlaza a su rayos X en el operador. */
+  purchaseId: string;
   stationId: string;
   kind: Station['kind'];
   status: Activation['status'];
@@ -86,6 +88,7 @@ export function toActivationView(
   const s = a.toSnapshot();
   return {
     id: s.id,
+    purchaseId: a.purchaseId,
     stationId: s.stationId,
     kind: s.kind,
     status: s.status,

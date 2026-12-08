@@ -5,10 +5,12 @@ import type {
   ActivationRepository,
   CommandOutbox,
   PaymentLedger,
+  PaymentTrace,
   PhotoStore,
   PurchaseRepository,
   StationRepository,
   StoredPhoto,
+  TraceEntry,
   UnitOfWork,
   WebhookDelivery,
   WebhookInbox,
@@ -91,6 +93,16 @@ const MIGRATIONS: readonly string[] = [
    );`,
   // Iteración 8: tope de cobros por notificación a un mismo celular (por su huella, nunca el número).
   `CREATE INDEX purchases_phone ON purchases(json_extract(snapshot, '$.phoneKey'), created_at);`,
+  // Iteración 9: rayos X de cada compra (ADR 0014) y búsqueda por referencia.
+  `CREATE TABLE purchase_trace (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     purchase_id TEXT NOT NULL,
+     at TEXT NOT NULL,
+     step TEXT NOT NULL,
+     data TEXT NOT NULL
+   );
+   CREATE INDEX purchase_trace_purchase ON purchase_trace(purchase_id, id);
+   CREATE INDEX purchases_num_ref ON purchases(json_extract(snapshot, '$.numRef'), created_at);`,
 ];
 
 export function openDatabase(path: string): Db {
@@ -197,6 +209,17 @@ export class SqlitePurchaseRepository implements PurchaseRepository {
       .prepare('SELECT COUNT(*) AS n FROM purchases WHERE station_id = ? AND created_at >= ?')
       .get(stationId, since.toISOString()) as { n: number };
     return row.n;
+  }
+
+  findByNumRef(numRef: string): Purchase | null {
+    return toPurchase(
+      this.db
+        .prepare(
+          `SELECT snapshot FROM purchases WHERE json_extract(snapshot, '$.numRef') = ?
+           ORDER BY created_at DESC LIMIT 1`,
+        )
+        .get(numRef) as SnapshotRow | undefined,
+    );
   }
 
   countPushToPhoneSince(phoneKey: string, since: Date): number {
@@ -386,6 +409,28 @@ export class SqlitePaymentLedger implements PaymentLedger {
         new Date().toISOString(),
       );
     return result.changes === 1;
+  }
+}
+
+export class SqlitePaymentTrace implements PaymentTrace {
+  constructor(private readonly db: Db) {}
+
+  record(entry: TraceEntry): void {
+    this.db
+      .prepare('INSERT INTO purchase_trace (purchase_id, at, step, data) VALUES (?, ?, ?, ?)')
+      .run(entry.purchaseId, entry.at.toISOString(), entry.step, JSON.stringify(entry.data));
+  }
+
+  list(purchaseId: string): TraceEntry[] {
+    const rows = this.db
+      .prepare('SELECT purchase_id, at, step, data FROM purchase_trace WHERE purchase_id = ? ORDER BY id')
+      .all(purchaseId) as { purchase_id: string; at: string; step: string; data: string }[];
+    return rows.map((r) => ({
+      purchaseId: r.purchase_id,
+      at: new Date(r.at),
+      step: r.step,
+      data: JSON.parse(r.data) as Record<string, unknown>,
+    }));
   }
 }
 

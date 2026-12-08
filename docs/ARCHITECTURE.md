@@ -101,6 +101,16 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
   fallos del token del operador. Clave: `CF-Connecting-IP` (la pone Cloudflare), si no, la IP de la
   conexión. 429 con `Retry-After`. ADR 0013.
 
+## Rayos X (iteración 9)
+
+- Tabla `purchase_trace` (solo se agrega). La llenan tres fuentes:
+  - `CreatePurchase` (`charge_created`);
+  - `HandlePaymentNotification` (`webhook_received`, `webhook_duplicate`, `webhook_unconfirmed`,
+    `ledger_duplicate`) y la conciliación (`reconciled`);
+  - un suscriptor del bus que copia cada `DomainEvent` a su compra, después del commit.
+- `GetPaymentTrace` lo convierte en líneas con título, detalle, tono y barrera.
+  `GET /api/admin/trace/:idOReferencia`; pantalla `/operador/rayos-x/:ref`. ADR 0014.
+
 ## Despliegue
 
 ```

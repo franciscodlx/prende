@@ -1073,3 +1073,64 @@ textarea {
 main > * {
   min-inline-size: 0;
 }
+
+/* Rayos X de un pago (ADR 0014). El tono se dice en texto oculto, no solo con color. */
+.xray-summary {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+.xray-summary strong {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.timeline.xray .xray-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: baseline;
+}
+.timeline.xray time {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+.timeline.xray .xray-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.timeline.xray .ok .dot {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+.timeline.xray .blocked .dot {
+  border-color: var(--color-accent);
+  border-width: 3px;
+}
+.timeline.xray .bad .dot {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.barrier {
+  display: inline-block;
+  margin-block-start: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: end;
+  margin-block: 0.5rem 1rem;
+}
+.inline-form .field {
+  flex: 1 1 12rem;
+  margin: 0;
+}

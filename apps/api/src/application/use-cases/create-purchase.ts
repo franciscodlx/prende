@@ -10,6 +10,7 @@ import type {
   DevicePresence,
   IdGenerator,
   PaymentGateway,
+  PaymentTrace,
   PhoneFingerprint,
   PurchaseRepository,
   StationCatalog,
@@ -66,6 +67,7 @@ export class CreatePurchase {
       /** Fila llena: no se cobra a quien tendría que esperar demasiado (iteración 7). */
       line?: Pick<StationLine, 'info'>;
       phones: PhoneFingerprint;
+      trace?: PaymentTrace;
     },
   ) {}
 
@@ -161,6 +163,18 @@ export class CreatePurchase {
       expiresAt: new Date(now.getTime() + config.expiresInSeconds * 1000),
     });
     purchases.save(purchase);
+    this.deps.trace?.record({
+      purchaseId: purchase.id,
+      at: now,
+      step: 'charge_created',
+      data: {
+        channel: input.channel,
+        amountCents: offer.price.cents,
+        numRef,
+        ...(phone ? { phoneMasked: phone.masked() } : {}),
+        ...(input.extendsActivationId ? { extendsActivationId: input.extendsActivationId } : {}),
+      },
+    });
     return purchase;
   }
 }

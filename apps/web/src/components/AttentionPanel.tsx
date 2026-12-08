@@ -1,3 +1,4 @@
+import { Link } from './Layout';
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type AttentionItem } from '../api';
 import { useAdminSession } from '../lib/admin-session';
@@ -75,7 +76,10 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
             <p>
               {it.detail ? `Motivo: ${it.detail}. ` : ''}
               {it.failedAt ? `Falló a las ${formatTime(it.failedAt)}. ` : ''}
-              Referencia {it.numRef}. {it.attempts > 1 ? `Intentos: ${it.attempts}.` : ''}
+              Referencia {it.numRef}. {it.attempts > 1 ? `Intentos: ${it.attempts}.` : ''}{' '}
+              <Link to={`/operador/rayos-x/${it.purchaseId}`}>
+                Rayos X<span className="visually-hidden"> de la referencia {it.numRef}</span>
+              </Link>
             </p>
             {resolving === it.activationId ? (
               <ResolveForm

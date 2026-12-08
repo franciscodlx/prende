@@ -49,6 +49,8 @@ export interface PurchaseRepository {
   countSince(stationId: string, since: Date): number;
   /** Cobros por notificación enviados a un mismo celular (por su huella) desde cierto momento. */
   countPushToPhoneSince(phoneKey: string, since: Date): number;
+  /** La compra más reciente con esa referencia (la que trae la persona en su recibo). */
+  findByNumRef(numRef: string): Purchase | null;
 }
 
 export interface ActivationRepository {
@@ -83,6 +85,23 @@ export interface PaymentLedger {
     amount: Money;
     channel: PaymentChannel;
   }): boolean;
+}
+
+/**
+ * Diario de una compra (iteración 9, ADR 0014): cada paso, del cobro al resultado de la máquina,
+ * incluidas las entregas repetidas del webhook que se descartaron. Solo se agrega; nunca se edita.
+ */
+export interface TraceEntry {
+  purchaseId: string;
+  at: Date;
+  /** Tipo de paso: los del webhook (webhook_*, ledger_duplicate, reconciled, charge_created) o un DomainEvent. */
+  step: string;
+  data: Record<string, unknown>;
+}
+
+export interface PaymentTrace {
+  record(entry: TraceEntry): void;
+  list(purchaseId: string): TraceEntry[];
 }
 
 /** Bandeja de entrada de webhooks: deduplica entregas por su webhook-id. */

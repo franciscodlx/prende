@@ -13,6 +13,11 @@ import { decide, type Seen, workDurationMs } from './machine';
 import { matchRoute } from './router';
 
 describe('router', () => {
+  it('rayos X por referencia o por id de compra', () => {
+    expect(matchRoute('/operador/rayos-x/1234567')).toEqual({ name: 'xray', ref: '1234567' });
+    expect(matchRoute('/operador/rayos-x/../x')).toEqual({ name: 'notFound' });
+  });
+
   it.each([
     ['/', { name: 'home' }],
     ['/operador', { name: 'operator' }],
@@ -62,6 +67,7 @@ describe('formato', () => {
     photoUrl: null,
     activation: {
       id: 'a',
+      purchaseId: 'p',
       stationId: 'cowork',
       kind: 'session',
       status: 'RUNNING',

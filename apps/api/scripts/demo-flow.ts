@@ -114,4 +114,7 @@ const receipt = await api<{ status: string; activation: { status: string; endsAt
 );
 console.log(`\n📄 Recibo: compra ${receipt.status}, activación ${receipt.activation?.status ?? '—'}`);
 if (receipt.activation?.endsAt) console.log(`   corre hasta ${receipt.activation.endsAt}`);
+console.log(
+  `🩻 Rayos X (operador): ${base}/operador/rayos-x/${purchase.id} — los 3 avisos, los 2 descartados y la única orden`,
+);
 controller.abort();

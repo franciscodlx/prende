@@ -5,6 +5,7 @@ import type {
   ConfirmedTransaction,
   EventPublisher,
   PaymentGateway,
+  PaymentTrace,
   PurchaseRepository,
   UnitOfWork,
 } from '../ports.js';
@@ -23,6 +24,8 @@ export interface ReconcilePaymentsDeps {
   publisher: EventPublisher;
   applier: PaymentApplier;
   clock: Clock;
+  /** Rayos X (ADR 0014): la conciliación deja constancia de lo que aplicó. */
+  trace?: PaymentTrace;
   /** Margen después de la expiración en que todavía se pregunta (el banco puede tardar). */
   graceSeconds: number;
   onError?: (purchase: Purchase, error: unknown) => void;
@@ -87,6 +90,12 @@ export class ReconcilePayments {
         paidAt: tx.paidAt ?? this.deps.clock.now(),
       });
       events = r.events;
+      this.deps.trace?.record({
+        purchaseId: current.id,
+        at: this.deps.clock.now(),
+        step: 'reconciled',
+        data: { transactionId: tx.id, outcome: r.outcome },
+      });
       return r.outcome;
     });
     this.deps.publisher.publish(events);

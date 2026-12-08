@@ -57,10 +57,13 @@ bancaria y paga $1. En el Motorola:
 En el Huawei el recibo pasa a «¡Listo!» con **tus fotos**. Escanea «Llévate este recibo» con tu celular
 y pulsa **Descargar mis fotos**.
 
-**1:20 · No se cobra dos veces.** En la laptop, `/operador` muestra «Notificaciones del banco → ✓
-aplicado» y una sola activación. En portal.pey.mx → Webhook Logs, si Pey reintentó, las entregas
-repetidas dicen `duplicate`. (En simulador, `pnpm demo` muestra 3 entregas del mismo webhook y una
-sola orden a la máquina).
+**1:20 · No se cobra dos veces, y se ve.** En la laptop, `/operador` → «Referencia del recibo» →
+escribe la referencia del recibo del Huawei → **Ver rayos X**. La línea de tiempo muestra el cobro, el
+aviso del banco con firma válida, la confirmación con Pey (`GET /transaction`), el pago aplicado una vez,
+la orden en la bandeja de salida y el encendido confirmado por la máquina. Cada paso dice qué barrera
+actuó. Para mostrar repeticiones detenidas, corre `pnpm demo` (simulador): el banco entrega el mismo
+webhook 3 veces y el enlace 🩻 que imprime muestra «3 avisos del banco · 2 repeticiones detenidas · 1
+orden». Con Pey real, si Pey reintentó, también aparecen en portal.pey.mx → Webhook Logs.
 
 **1:50 · Tiempo de uso.** Abre el ícono «Lavadora 3» en el Motorola. En el kiosco compra **1 minuto**:
 **se prende la linterna** y corre la cuenta regresiva. Desde el recibo, «Agregar 1 minuto» suma tiempo

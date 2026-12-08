@@ -62,6 +62,7 @@ export interface LineInfo {
 
 export interface ActivationView {
   id: string;
+  purchaseId: string;
   stationId: string;
   kind: Kind;
   status: ActivationStatus;
@@ -78,6 +79,26 @@ export interface ActivationView {
   resolution: { note: string; at: string } | null;
   /** En fila: lugar (1 = la siguiente) y hora estimada en que enciende. */
   line: { position: number; startsAt: string } | null;
+}
+
+/** Rayos X de una compra (ADR 0014). */
+export interface TraceView {
+  purchase: {
+    id: string;
+    numRef: string;
+    stationName: string;
+    offerLabel: string;
+    amountText: string;
+    status: string;
+  };
+  summary: { deliveries: number; blocked: number; commands: number; starts: number };
+  lines: {
+    at: string;
+    title: string;
+    detail: string;
+    barrier: string | null;
+    tone: 'ok' | 'blocked' | 'bad' | 'info';
+  }[];
 }
 
 export interface AttentionItem {
@@ -229,6 +250,7 @@ export const api = {
       body: { paused },
     }),
   attention: () => request<{ items: AttentionItem[] }>('/api/admin/attention', { admin: true }),
+  trace: (ref: string) => request<TraceView>(`/api/admin/trace/${enc(ref)}`, { admin: true }),
   retryActivation: (id: string) =>
     request<undefined>(`/api/admin/activations/${enc(id)}/retry`, { method: 'POST', admin: true }),
   resolveActivation: (id: string, note: string) =>
