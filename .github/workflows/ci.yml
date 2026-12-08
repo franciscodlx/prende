@@ -1,0 +1,51 @@
+# Stub — prende (Hackatón México 2026, «Servicios que se activan solos»). La lógica vive en
+# franciscodlx/ci-projects. Calidad (tipos, lint con fronteras de capas, prettier, pruebas de API,
+# agente y web), E2E con Playwright + axe en modo simulador (sin dinero real ni secretos), la imagen
+# Docker probada tal como se despliega (endurecida + smoke) y escaneo de secretos.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      # Convención del hub: un CI nuevo empieza sin bloquear; quítalo tras una semana en verde.
+      allow-failure: true
+      node-version-file: .nvmrc
+      commands: |
+        pnpm check
+        pnpm --filter @prende/api test:coverage
+        shellcheck deploy/*.sh
+      coverage-file: apps/api/coverage
+      coverage-artifact: prende-coverage
+
+  e2e:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      allow-failure: true
+      node-version-file: .nvmrc
+      commands: |
+        pnpm exec playwright install --with-deps chromium
+        CI=true pnpm e2e
+
+  imagen:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      allow-failure: true
+      node-version-file: .nvmrc
+      commands: |
+        pnpm container:smoke
+
+  secretos:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: franciscodlx/ci-projects/.github/workflows/secret-scan.yml@v1

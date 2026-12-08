@@ -94,9 +94,26 @@ await check('Máquinas conectadas', async () => {
   return [res.ok, `${online.length}/${push.length} en línea${online.length ? `: ${online.join(', ')}` : ''}`];
 });
 
+/** ¿El token local es el del servidor? Un 401 aquí explica los tres siguientes: se dice una vez. */
+async function tokenAccepted(): Promise<boolean> {
+  const res = await fetch(`${base}/api/ops/payments`, {
+    headers: admin,
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status !== 401) return true;
+  report(
+    false,
+    'ADMIN_TOKEN rechazado por el servidor',
+    'no es el del servidor. Usa el suyo sin mostrarlo:\n' +
+      `    ADMIN_TOKEN="$(ssh franciscodlx@nitro-lab 'sed -n "s/^ADMIN_TOKEN=//p" ~/prende/.env')" pnpm smoke:live\n` +
+      '    o haz que el servidor use tu .env: deploy/deploy.sh --sync-env',
+  );
+  return false;
+}
+
 if (!token) {
   console.log('\n(Sin ADMIN_TOKEN: se omiten SSE, canal de máquinas y entregas recientes)');
-} else {
+} else if (await tokenAccepted()) {
   await check('SSE de pantallas atraviesa el túnel sin buffer (primer evento < 5 s)', async () => {
     const r = await firstSseChunk(`${base}/api/admin/stream?token=${encodeURIComponent(token)}`);
     return [r.text.includes('event: activations'), r.status === 200 ? `${r.ms} ms` : `HTTP ${r.status}`];

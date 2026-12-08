@@ -95,7 +95,9 @@ tiene menos de 16 caracteres. Revisa con
 
 ## 6. Probar las notificaciones del banco antes de la demo
 
-0. `pnpm smoke:live` desde tu Mac (toma `ADMIN_TOKEN` del `.env`). Comprueba sin mover dinero que el
+0. `pnpm smoke:live` desde tu Mac. Usa el `ADMIN_TOKEN` del `.env` local, que solo coincide con el del
+   servidor si desplegaste con `--sync-env`. Si no, pásale el del servidor sin mostrarlo:
+   `ADMIN_TOKEN="$(ssh franciscodlx@nitro-lab 'sed -n "s/^ADMIN_TOKEN=//p" ~/prende/.env')" pnpm smoke:live`. Comprueba sin mover dinero que el
    webhook llega a la app a través de Cloudflare, que los SSE de pantallas y máquinas no se quedan en un
    buffer, qué máquinas están en línea y el desfase de reloj.
 1. Conecta la máquina (agente o pantalla `/m/imprime`) y abre `/operador`.
