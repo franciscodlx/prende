@@ -1,4 +1,4 @@
-import type { Kind, PurchaseView } from '../api';
+import type { Kind, LineInfo, PurchaseView } from '../api';
 
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const time = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' });
@@ -68,6 +68,28 @@ export const UNIT_PLURAL: Record<Kind, string> = {
   session: 'entradas',
 };
 
+const ORDINALS = ['la primera', 'la segunda', 'la tercera', 'la cuarta', 'la quinta'];
+/** «la primera», «la segunda»… para la fila (se lee bien en voz alta). */
+export function ordinal(position: number): string {
+  return ORDINALS[position - 1] ?? `la número ${position}`;
+}
+
+/**
+ * Aviso del kiosco ANTES de pagar en una máquina de una persona a la vez. null si está libre.
+ * Se dice qué lugar tendría quien pague ahora y cuándo, y que sus minutos no se gastan esperando.
+ */
+export function lineNotice(line: LineInfo | null): string | null {
+  if (!line || (!line.busy && line.waiting === 0)) return null;
+  if (line.full)
+    return 'Hay demasiadas personas esperando esta máquina. Vuelve más tarde: no se vende por ahora.';
+  const when = line.freeAt ? ` cerca de las ${formatTime(line.freeAt)}` : '';
+  const place =
+    line.waiting === 0
+      ? 'Si pagas ahora, eres la siguiente'
+      : `Si pagas ahora, quedas en el lugar ${line.waiting + 1}`;
+  return `Ocupada ahora. ${place}: te toca${when} y tus minutos empiezan a contar cuando se encienda para ti.`;
+}
+
 /** Frase única del estado de una compra: se muestra en pantalla y se puede leer en voz alta. */
 export function purchaseSentence(p: PurchaseView): string {
   const a = p.activation;
@@ -83,6 +105,10 @@ export function purchaseSentence(p: PurchaseView): string {
   }
   if (!a) return 'Pago confirmado. Preparando la máquina…';
   switch (a.status) {
+    case 'WAITING':
+      return a.line
+        ? `Pago confirmado. La máquina está ocupada: eres ${ordinal(a.line.position)} en la fila. Te toca cerca de las ${formatTime(a.line.startsAt)} y tus ${a.grantText} empiezan a contar cuando se encienda.`
+        : `Pago confirmado. La máquina está ocupada; tus ${a.grantText} empiezan a contar cuando te toque.`;
     case 'QUEUED':
       return `Pago confirmado. Avisando a la máquina para ${a.grantText}…`;
     case 'RUNNING':

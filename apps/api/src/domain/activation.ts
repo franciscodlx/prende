@@ -9,10 +9,13 @@ import { deliveryModeOf, isExtendable, type DeliveryMode, type Grant, type Stati
  *   QUEUED ──máquina confirma──▶ RUNNING                RUNNING (código emitido)
  *   RUNNING ──máquina termina──▶ DONE | FAILED          RUNNING ──última entrada──▶ DONE
  *
+ *   tiempo de uso con la máquina ocupada (iteración 7):
+ *   WAITING ──se libera la máquina──▶ QUEUED ──▶ …
+ *
  * El tiempo de uso empieza a contar cuando la máquina confirma que encendió, no cuando se paga:
  * si la máquina tarda o estaba ocupada, la persona no pierde minutos.
  */
-export type ActivationStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+export type ActivationStatus = 'WAITING' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 
 export interface ActivationSnapshot {
   id: string;
@@ -55,6 +58,12 @@ export interface CreateActivation {
 }
 
 const MINUTE = 60_000;
+
+/**
+ * Si la máquina no reporta el fin de un uso de tiempo, la fila no se queda atorada: pasado este
+ * margen tras la hora de fin, la máquina se considera libre.
+ */
+export const STALE_AFTER_MS = 2 * MINUTE;
 
 export class Activation {
   private constructor(private s: ActivationSnapshot) {}
@@ -123,6 +132,53 @@ export class Activation {
 
   isFinished(): boolean {
     return this.s.status === 'DONE' || this.s.status === 'FAILED';
+  }
+
+  /**
+   * La máquina está ocupada: espera en la fila sin mandar orden. Solo antes de que salga la orden
+   * (quien llama decide antes de emitirla).
+   */
+  wait(now: Date): DomainEvent[] {
+    if (this.s.mode !== 'push' || this.s.status !== 'QUEUED') {
+      throw new DomainError('INVALID_TRANSITION', 'Solo espera en fila lo que aún no se manda a la máquina');
+    }
+    this.s.status = 'WAITING';
+    return [{ type: 'ActivationWaiting', ...this.base(now) }];
+  }
+
+  /** Le toca: sale de la fila. Quien llama agrega la orden de encender. */
+  release(now: Date): DomainEvent[] {
+    if (this.s.status !== 'WAITING') return [];
+    this.s.status = 'QUEUED';
+    return [{ type: 'ActivationQueued', ...this.base(now) }];
+  }
+
+  /**
+   * ¿Tiene la máquina tomada? Una orden ya enviada (QUEUED) la ocupa hasta que la máquina responda;
+   * un uso en marcha, hasta su hora de fin más un margen por si la máquina no avisa.
+   */
+  occupies(now: Date): boolean {
+    if (this.s.mode !== 'push') return false;
+    if (this.s.status === 'QUEUED') return true;
+    if (this.s.status !== 'RUNNING') return false;
+    if (!this.s.endsAt) return true;
+    return new Date(this.s.endsAt).getTime() + STALE_AFTER_MS > now.getTime();
+  }
+
+  /** Hora estimada en que deja libre la máquina (null si no la ocupa). */
+  estimatedFreeAt(now: Date): Date | null {
+    if (!this.occupies(now)) return null;
+    if (this.s.endsAt) return new Date(Math.max(new Date(this.s.endsAt).getTime(), now.getTime()));
+    return new Date(now.getTime() + this.minutes() * MINUTE);
+  }
+
+  /** Minutos comprados (para estimar la fila). */
+  minutes(): number {
+    return this.s.kind === 'time' ? this.s.grant.quantity : 0;
+  }
+
+  get createdAt(): Date {
+    return new Date(this.s.createdAt);
   }
 
   /** La máquina confirmó que encendió. Repetir la confirmación no cambia nada. */

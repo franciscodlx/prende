@@ -66,6 +66,12 @@ sola orden a la máquina).
 **se prende la linterna** y corre la cuenta regresiva. Desde el recibo, «Agregar 1 minuto» suma tiempo
 sin apagar. Al terminar, la linterna se apaga sola.
 
+**2:15 · Una persona a la vez.** Con la lavadora en marcha, abre su kiosco en otro celular: dice
+«Ocupada ahora. Si pagas ahora, eres la siguiente: te toca cerca de las…» y el botón es **Pagar y apartar
+mi turno**. Paga: el recibo dice «Estás en la fila», lugar **1**. Cuando termina el minuto anterior, la
+linterna se vuelve a encender sola y ese recibo dice **«¡Te toca!»** con voz y vibración. Sus minutos no
+se gastaron esperando.
+
 **2:30 · Acceso por sesión.** Abre el ícono «Cowork» en el Motorola y marca «Leer el QR del recibo con
 la cámara». Compra un **pase de 1 entrada** y acerca el QR del recibo: «✔ Adelante». Si lo acercas otra
 vez dentro de 8 s, se ignora (no gasta entradas). Después de esos 8 s responde «Código no válido».

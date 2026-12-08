@@ -13,6 +13,7 @@ import type {
   PurchaseRepository,
   StationCatalog,
 } from '../ports.js';
+import type { StationLine } from './station-line.js';
 
 export interface CreatePurchaseInput {
   stationId: string;
@@ -55,6 +56,8 @@ export class CreatePurchase {
       ids: IdGenerator;
       clock: Clock;
       config: CreatePurchaseConfig;
+      /** Fila llena: no se cobra a quien tendría que esperar demasiado (iteración 7). */
+      line?: Pick<StationLine, 'info'>;
     },
   ) {}
 
@@ -75,6 +78,13 @@ export class CreatePurchase {
       throw new DomainError(
         'STATION_OFFLINE',
         'La máquina no está conectada en este momento. No te cobramos nada; intenta en un minuto.',
+      );
+    }
+
+    if (!input.extendsActivationId && this.deps.line?.info(station.id)?.full) {
+      throw new DomainError(
+        'LINE_FULL',
+        'Ya hay demasiadas personas esperando esta máquina. No te cobramos nada; intenta más tarde.',
       );
     }
 

@@ -76,6 +76,14 @@ export function isExtendable(kind: StationKind): boolean {
   return kind === 'time';
 }
 
+/**
+ * Una sola persona a la vez (iteración 7, ADR 0012): mientras alguien usa la lavadora, quien paga
+ * después espera en la fila del servidor y su orden no sale hasta que la máquina queda libre.
+ */
+export function isExclusive(kind: StationKind): boolean {
+  return kind === 'time';
+}
+
 export function validateStation(station: Station): Station {
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(station.id)) {
     throw new DomainError('INVALID_STATION', `Id de estación inválido: «${station.id}»`);

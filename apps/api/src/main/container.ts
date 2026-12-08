@@ -8,6 +8,7 @@ import { SalesReport } from '../application/use-cases/sales.js';
 import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
 import { PaymentApplier } from '../application/use-cases/payment-applier.js';
 import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
+import { StationLine } from '../application/use-cases/station-line.js';
 import { ReconcilePayments } from '../application/use-cases/reconcile-payments.js';
 import { GetPurchaseView, ListActivations, ListStations } from '../application/use-cases/views.js';
 import { StaticCatalog } from '../infrastructure/catalog/catalog.js';
@@ -90,7 +91,9 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     simulator ??
     new PeyHttpGateway({ baseUrl: config.peyBaseUrl, apiKey: config.peyApiKey });
 
+  const line = new StationLine({ catalog, activations, outbox, ids, clock, uow, publisher: bus });
   const applier = new PaymentApplier({
+    line,
     purchases,
     activations,
     outbox,
@@ -142,7 +145,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     : undefined;
 
   const app = createHttpApp({
-    listStations: new ListStations(catalog, presence),
+    listStations: new ListStations(catalog, presence, line),
     createPurchase: new CreatePurchase({
       catalog,
       purchases,
@@ -156,8 +159,16 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
         requireOnlineDevice: config.requireOnlineDevice,
         maxPurchasesPerMinute: config.maxPurchasesPerMinute,
       },
+      line,
     }),
-    getPurchaseView: new GetPurchaseView(catalog, purchases, activations, clock, (id) => photos.hasPhoto(id)),
+    getPurchaseView: new GetPurchaseView(
+      catalog,
+      purchases,
+      activations,
+      clock,
+      (id) => photos.hasPhoto(id),
+      line,
+    ),
     listActivations: new ListActivations(activations, clock),
     handleNotification,
     reconcile: runReconcile,
@@ -170,6 +181,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       uow,
       publisher: bus,
       clock,
+      line,
     }),
     photos,
     manageStations: new ManageStations(catalog, ids),
@@ -177,12 +189,11 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       catalog,
       activations,
       purchases,
-      outbox,
       presence,
       uow,
       publisher: bus,
-      ids,
       clock,
+      line,
     }),
     sales: new SalesReport(catalog, purchases, activations),
     presence,
@@ -195,5 +206,5 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     ...(config.webDist ? { staticDir: config.webDist } : {}),
   });
 
-  return { app, db, bus, signer, simulator, deviceAuth, catalog, photos, reconcile: runReconcile };
+  return { app, db, bus, signer, simulator, deviceAuth, catalog, photos, line, reconcile: runReconcile };
 }

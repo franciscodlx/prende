@@ -3,7 +3,7 @@ import { api, ApiError, type StationView } from '../api';
 import { LivePill } from '../components/bits';
 import { Layout } from '../components/Layout';
 import { announce } from '../lib/announcer';
-import { formText, KIND, phoneDigits } from '../lib/format';
+import { formText, KIND, lineNotice, phoneDigits } from '../lib/format';
 import { useWakeLock } from '../lib/phone';
 import { navigate } from '../lib/router';
 
@@ -61,7 +61,9 @@ export function Kiosk({ stationId }: { stationId: string }) {
   }
 
   const offline = station.mode === 'push' && !station.online;
-  const blocked = station.paused || offline;
+  const full = station.line?.full ?? false;
+  const blocked = station.paused || offline || full;
+  const notice = station.paused || offline ? null : lineNotice(station.line);
 
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -109,6 +111,13 @@ export function Kiosk({ stationId }: { stationId: string }) {
             onText="Máquina lista"
             offText="Máquina desconectada: no se puede cobrar ahora"
           />
+        )}
+
+        {notice && (
+          <p className={full ? 'error-banner' : 'line-notice'}>
+            <span aria-hidden="true">⏳ </span>
+            {notice}
+          </p>
         )}
 
         {error && (
@@ -197,7 +206,11 @@ export function Kiosk({ stationId }: { stationId: string }) {
                 ? 'Máquina en pausa'
                 : offline
                   ? 'Máquina desconectada'
-                  : 'Pagar con CoDi'}
+                  : full
+                    ? 'Fila llena'
+                    : station.line?.busy || station.line?.waiting
+                      ? 'Pagar y apartar mi turno'
+                      : 'Pagar con CoDi'}
           </button>
           {offline && !station.paused && (
             <p className="hint">

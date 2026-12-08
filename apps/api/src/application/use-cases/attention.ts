@@ -5,15 +5,13 @@ import { NotFoundError } from '../errors.js';
 import type {
   ActivationRepository,
   Clock,
-  CommandOutbox,
   DevicePresence,
   EventPublisher,
-  IdGenerator,
   PurchaseRepository,
   StationCatalog,
   UnitOfWork,
 } from '../ports.js';
-import { issueCommand } from './issue-command.js';
+import type { StationLine } from './station-line.js';
 
 export interface AttentionItem {
   activationId: string;
@@ -37,12 +35,12 @@ export interface AttentionDeps {
   catalog: StationCatalog;
   activations: ActivationRepository;
   purchases: PurchaseRepository;
-  outbox: CommandOutbox;
   presence: DevicePresence;
   uow: UnitOfWork;
   publisher: EventPublisher;
-  ids: IdGenerator;
   clock: Clock;
+  /** El reintento respeta la fila: si la máquina está ocupada, espera su turno. */
+  line: Pick<StationLine, 'admit'>;
 }
 
 /**
@@ -84,7 +82,7 @@ export class AttendFailures {
       if (!activation) throw new NotFoundError('Activación');
       events = activation.retry(this.deps.clock.now());
       this.deps.activations.save(activation);
-      events.push(...issueCommand(this.deps, activation, 'activate'));
+      events.push(...this.deps.line.admit(activation));
     });
     this.deps.publisher.publish(events);
   }

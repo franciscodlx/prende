@@ -18,6 +18,7 @@ export type DomainEvent =
   | (Base & { type: 'PaymentShort'; transactionId: string; amount: number; expected: number })
   | (Base & { type: 'ExtraPaymentReceived'; transactionId: string; amount: number })
   | (ActivationBase & { type: 'ActivationQueued' })
+  | (ActivationBase & { type: 'ActivationWaiting' })
   | (ActivationBase & { type: 'ActivationStarted'; endsAt: string | null })
   | (ActivationBase & { type: 'ActivationExtended'; addedMinutes: number; endsAt: string | null })
   | (ActivationBase & { type: 'ActivationCompleted' })

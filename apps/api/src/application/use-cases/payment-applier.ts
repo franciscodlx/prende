@@ -12,6 +12,7 @@ import type {
   PurchaseRepository,
 } from '../ports.js';
 import { issueCommand } from './issue-command.js';
+import type { StationLine } from './station-line.js';
 
 /**
  * applied: el pago encendió (o extendió) algo · short: llegó menos, no se enciende nada ·
@@ -33,6 +34,8 @@ export interface PaymentApplierDeps {
   ledger: PaymentLedger;
   ids: IdGenerator;
   clock: Clock;
+  /** Máquinas de una persona a la vez: decide si enciende ya o va a la fila (iteración 7). */
+  line: Pick<StationLine, 'admit'>;
 }
 
 /**
@@ -75,6 +78,8 @@ export class PaymentApplier {
       if (current?.canExtend()) {
         const events = current.extend(purchase.id, purchase.grant.quantity, now);
         activations.save(current);
+        // En fila aún no hay nada en la máquina: la orden de encender llevará el total.
+        if (current.status === 'WAITING') return events;
         return [...events, ...this.command(current, 'extend', purchase)];
       }
     }
@@ -92,7 +97,7 @@ export class PaymentApplier {
     });
     activations.insert(activation);
     if (deliveryModeOf(activation.kind) === 'pass') return events;
-    return [...events, ...this.command(activation, 'activate', purchase)];
+    return [...events, ...this.deps.line.admit(activation)];
   }
 
   private command(activation: Activation, action: CommandAction, purchase: Purchase): DomainEvent[] {

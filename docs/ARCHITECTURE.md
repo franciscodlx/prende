@@ -84,6 +84,14 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `POST /api/admin/activations/:id/retry`: vuelve a `QUEUED` y agrega una orden nueva (`issueCommand`).
 - `POST /api/admin/activations/:id/resolve` `{note}`: la nota llega al recibo.
 
+## Una persona a la vez (iteración 7)
+
+- Tiempo de uso (`isExclusive`): si la máquina está ocupada, la activación pagada queda en `WAITING`
+  **sin orden**; `StationLine.advance` la libera (orden nueva por `issueCommand`) cuando termina el uso
+  anterior. Barrido cada 30 s por si la máquina nunca avisa (margen de 2 min tras la hora de fin).
+- `GET /api/stations/:id` → `line { busy, freeAt, waiting, full }`; el recibo → `activation.line
+{ position, startsAt }`. Fila llena (5) → `LINE_FULL`, sin cobrar. ADR 0012.
+
 ## Despliegue
 
 ```

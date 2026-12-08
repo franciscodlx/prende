@@ -60,6 +60,8 @@ export interface ActivationRepository {
   list(limit: number): Activation[];
   /** Fallidas sin atender, las más viejas primero (iteración 6). */
   listNeedingAttention(limit: number): Activation[];
+  /** En fila, esperando o en marcha en una estación, en orden de llegada (iteración 7). */
+  listOpen(stationId: string): Activation[];
 }
 
 /** Bandeja de salida hacia las máquinas (ADR 0003). */

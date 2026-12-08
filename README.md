@@ -146,6 +146,14 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
    cumplió se **reintenta** (orden nueva, sin cobrar otra vez, máximo 3 intentos) o se **atiende** con una
    nota que la persona ve en su recibo. Ventas separa fallas pendientes de atendidas. Pruebas más
    robustas: servidores de prueba en 127.0.0.1 y E2E que detectan desbordes en celular. ADR 0011.
+7. ✅ **Una persona a la vez** — la lavadora ya no enciende dos usos encimados (antes, quien pagaba con la
+   máquina en marcha le quitaba los minutos a quien la usaba). La fila vive en el servidor:
+   - el kiosco avisa **antes de pagar** que está ocupada, qué lugar tendrías y a qué hora te toca;
+   - el recibo dice «Estás en la fila» y luego **«¡Te toca!»** con voz y vibración;
+   - los minutos empiezan a contar al encender, nunca mientras esperas;
+   - con 5 personas esperando no se vende (sin cobrar).
+
+   ADR 0012.
 
 ## Documentación
 

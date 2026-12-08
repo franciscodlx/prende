@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { MachineCommand, PurchaseView } from '../api';
-import { clock, phoneDigits, purchaseSentence, spokenDuration } from './format';
+import {
+  clock,
+  formatTime,
+  lineNotice,
+  ordinal,
+  phoneDigits,
+  purchaseSentence,
+  spokenDuration,
+} from './format';
 import { decide, type Seen, workDurationMs } from './machine';
 import { matchRoute } from './router';
 
@@ -68,11 +76,43 @@ describe('formato', () => {
       canExtend: false,
       attempts: 1,
       resolution: null,
+      line: null,
     },
   };
 
   it('dicta el código dígito por dígito para la voz', () => {
     expect(purchaseSentence(base)).toBe('Tu código de acceso es 0 4 2 9 1 7. Te quedan 5 entradas.');
+  });
+
+  it('en fila dice el lugar, la hora y que los minutos no se gastan esperando', () => {
+    const waiting = purchaseSentence({
+      ...base,
+      station: { ...base.station, kind: 'time' },
+      activation: {
+        ...(base.activation as NonNullable<PurchaseView['activation']>),
+        kind: 'time',
+        status: 'WAITING',
+        grantText: '30 minutos',
+        line: { position: 2, startsAt: '2026-12-08T18:42:00' },
+      },
+    });
+    expect(waiting).toMatch(/eres la segunda en la fila/);
+    expect(waiting).toContain(`Te toca cerca de las ${formatTime('2026-12-08T18:42:00')} y tus`);
+    expect(waiting).toMatch(/30 minutos empiezan a contar cuando se encienda\.$/);
+    expect(ordinal(1)).toBe('la primera');
+    expect(ordinal(7)).toBe('la número 7');
+  });
+
+  it('el kiosco avisa ANTES de pagar si la máquina está ocupada', () => {
+    expect(lineNotice(null)).toBeNull();
+    expect(lineNotice({ busy: false, freeAt: null, waiting: 0, full: false })).toBeNull();
+    expect(lineNotice({ busy: true, freeAt: '2026-12-08T18:30:00', waiting: 0, full: false })).toBe(
+      `Ocupada ahora. Si pagas ahora, eres la siguiente: te toca cerca de las ${formatTime('2026-12-08T18:30:00')} y tus minutos empiezan a contar cuando se encienda para ti.`,
+    );
+    expect(lineNotice({ busy: true, freeAt: '2026-12-08T18:30:00', waiting: 2, full: false })).toMatch(
+      /quedas en el lugar 3/,
+    );
+    expect(lineNotice({ busy: true, freeAt: null, waiting: 5, full: true })).toMatch(/no se vende/);
   });
 
   it('explica un cobro vencido sin asustar', () => {

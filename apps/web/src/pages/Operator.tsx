@@ -13,6 +13,7 @@ import { formatTime, KIND } from '../lib/format';
 import { useEventSource } from '../lib/use-event-source';
 
 const STATUS: Record<ActivationView['status'], string> = {
+  WAITING: 'En fila (máquina ocupada)',
   QUEUED: 'Esperando a la máquina',
   RUNNING: 'En marcha',
   DONE: 'Completada',

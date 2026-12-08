@@ -20,6 +20,7 @@ export interface StationView {
   mode: 'push' | 'pass';
   online: boolean;
   paused: boolean;
+  line: LineInfo | null;
   offers: OfferView[];
 }
 
@@ -49,7 +50,15 @@ export interface SalesReportView {
   total: Omit<SalesRow, 'stationId' | 'name'>;
 }
 
-export type ActivationStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+export type ActivationStatus = 'WAITING' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/** Máquinas de una persona a la vez (lavadora): ocupación y fila, sin datos de nadie. */
+export interface LineInfo {
+  busy: boolean;
+  freeAt: string | null;
+  waiting: number;
+  full: boolean;
+}
 
 export interface ActivationView {
   id: string;
@@ -67,6 +76,8 @@ export interface ActivationView {
   canExtend: boolean;
   attempts: number;
   resolution: { note: string; at: string } | null;
+  /** En fila: lugar (1 = la siguiente) y hora estimada en que enciende. */
+  line: { position: number; startsAt: string } | null;
 }
 
 export interface AttentionItem {

@@ -29,7 +29,7 @@ const logger = pino({
   ],
 });
 
-const { app, db, reconcile, photos } = buildContainer(config, logger);
+const { app, db, reconcile, photos, line } = buildContainer(config, logger);
 
 // Las tiras de la cabina se borran solas (ADR 0009): al arrancar y cada hora.
 const purgePhotos = () => {
@@ -39,6 +39,18 @@ const purgePhotos = () => {
 purgePhotos();
 const photoTimer = setInterval(purgePhotos, 3_600_000);
 photoTimer.unref();
+
+// Fila de las máquinas de una persona a la vez (ADR 0012): si una máquina nunca avisó que terminó,
+// pasado el margen la siguiente persona enciende igual.
+const lineTimer = setInterval(() => {
+  try {
+    const released = line.sweep();
+    if (released > 0) logger.warn({ released }, 'fila destrabada: una máquina no reportó fin de uso');
+  } catch (err) {
+    logger.error({ err }, 'barrido de la fila falló');
+  }
+}, 30_000);
+lineTimer.unref();
 
 // Red de seguridad del webhook (ADR 0005): pregunta a Pey por las compras pendientes.
 const reconcileTimer =
@@ -73,6 +85,7 @@ function shutdown(signal: string) {
   logger.info({ signal }, 'apagando');
   clearInterval(reconcileTimer);
   clearInterval(photoTimer);
+  clearInterval(lineTimer);
   server.close(() => {
     db.close();
     process.exit(0);

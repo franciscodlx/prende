@@ -5,7 +5,8 @@ import { Countdown } from '../components/Countdown';
 import { Layout } from '../components/Layout';
 import { Qr } from '../components/Qr';
 import { announce } from '../lib/announcer';
-import { KIND, purchaseSentence } from '../lib/format';
+import { formatTime, KIND, purchaseSentence } from '../lib/format';
+import { buzz } from '../lib/phone';
 import { passQrValue } from '../lib/pass';
 import { navigate } from '../lib/router';
 import { canSpeak, speak } from '../lib/speech';
@@ -15,11 +16,13 @@ type Step = { label: string; done: boolean };
 
 function steps(p: PurchaseView): Step[] {
   const a = p.activation;
-  const started = a !== null && a.status !== 'QUEUED';
+  const started = a !== null && a.status !== 'QUEUED' && a.status !== 'WAITING';
   const finished = a?.status === 'DONE' || a?.status === 'FAILED';
   return [
     { label: `Pago de ${p.amountText} confirmado por el banco`, done: p.status === 'PAID' },
-    { label: 'Máquina avisada', done: a !== null },
+    a?.status === 'WAITING'
+      ? { label: `Esperando tu turno: lugar ${a.line?.position ?? '—'} en la fila`, done: false }
+      : { label: 'Máquina avisada', done: a !== null },
     { label: a?.kind === 'session' ? 'Código de acceso activo' : 'Máquina encendida', done: started },
     { label: a?.status === 'FAILED' ? 'La máquina reportó un problema' : 'Listo', done: finished },
     ...(a?.resolution ? [{ label: `Atendido por el encargado: ${a.resolution.note}`, done: true }] : []),
@@ -53,6 +56,34 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
     },
     setLive,
   );
+
+  // En fila, el lugar cambia por compras de OTRAS personas (que no llegan por este stream): se
+  // consulta cada 15 s mientras se espera.
+  const waiting = p?.activation?.status === 'WAITING';
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => {
+      void api
+        .purchase(id)
+        .then(setP)
+        .catch(() => undefined);
+    }, 15_000);
+    return () => {
+      clearInterval(t);
+    };
+  }, [waiting, id]);
+
+  // ¡Te toca! Salir de la fila se dice, se oye y se siente (vibración), por si la persona se alejó.
+  const [turn, setTurn] = useState(false);
+  const wasWaiting = useRef(false);
+  useEffect(() => {
+    if (wasWaiting.current && !waiting && p?.activation?.status === 'QUEUED') {
+      setTurn(true);
+      speak('¡Te toca! Tu máquina se está encendiendo.');
+      buzz([300, 100, 300, 100, 300]);
+    }
+    wasWaiting.current = waiting;
+  }, [waiting, p?.activation?.status]);
 
   // Anuncia solo los cambios de estado (no cada segundo del reloj).
   const status = p ? `${p.status}:${p.activation?.status ?? '-'}` : null;
@@ -99,13 +130,17 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
             ? a.resolution
               ? 'Te atendimos'
               : 'Algo falló en la máquina'
-            : a && a.attempts > 1 && a.status === 'QUEUED'
-              ? 'Lo estamos intentando otra vez'
-              : '¡Se prendió!';
+            : a?.status === 'WAITING'
+              ? 'Estás en la fila'
+              : turn && a?.status === 'QUEUED'
+                ? '¡Te toca!'
+                : a && a.attempts > 1 && a.status === 'QUEUED'
+                  ? 'Lo estamos intentando otra vez'
+                  : '¡Se prendió!';
   const tone =
     (a?.status === 'FAILED' && !a.resolution) || p.status === 'UNDERPAID'
       ? 'bad'
-      : awaiting
+      : awaiting || a?.status === 'WAITING'
         ? 'wait'
         : 'good';
 
@@ -185,6 +220,19 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
             <p>
               Muestra el QR a la cámara de la entrada o teclea el código. Te quedan{' '}
               <strong>{a.remaining}</strong> de {a.grantText}.
+            </p>
+          </div>
+        )}
+
+        {a?.status === 'WAITING' && a.line && (
+          <div className="line-spot">
+            <p className="eyebrow">Tu lugar en la fila</p>
+            <p className="code" aria-label={`Lugar ${a.line.position}`}>
+              {a.line.position}
+            </p>
+            <p>
+              Te toca cerca de las <strong>{formatTime(a.line.startsAt)}</strong>. Te avisamos aquí, con
+              sonido y vibración; deja abierta esta página.
             </p>
           </div>
         )}

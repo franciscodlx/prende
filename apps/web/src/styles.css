@@ -715,6 +715,19 @@ button.simulate {
   text-align: center;
   margin-block: 1rem;
 }
+/* Fila de las máquinas de una persona a la vez (ADR 0012): el texto usa el color de texto; el
+   ámbar solo marca el borde, así el contraste no depende del acento. */
+.line-notice {
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  border: 2px solid var(--color-accent);
+  border-inline-start-width: 0.5rem;
+  font-weight: 600;
+}
+.line-spot {
+  text-align: center;
+  margin-block: 1rem;
+}
 .code {
   margin: 0.25rem 0;
   font-size: clamp(2.6rem, 2rem + 5vw, 4.5rem);

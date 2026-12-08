@@ -1,11 +1,32 @@
 import { createHmac } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test';
 import { ADMIN_TOKEN, DEVICE_SECRET } from '../playwright.config';
 
 /** Mismo cálculo que HmacDeviceAuth del servidor. */
 export const deviceToken = (stationId: string) =>
   createHmac('sha256', DEVICE_SECRET).update(`prende-device:${stationId}`).digest('base64url');
+
+/**
+ * Lavadora propia de una prueba. Desde la iteración 7 una lavadora en marcha forma fila: si dos
+ * pruebas compartieran `lavadora-3`, la segunda caería en la fila de la primera.
+ */
+export async function freshWasher(request: APIRequestContext, label: string): Promise<string> {
+  const res = await request.post('/api/admin/stations', {
+    headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
+    data: {
+      name: `${label} ${Math.random().toString(36).slice(2, 8)}`.slice(0, 40),
+      kind: 'time',
+      place: 'Lavandería de pruebas',
+      offers: [
+        { label: '1 minuto (prueba)', price: 1, quantity: 1 },
+        { label: '15 minutos', price: 2, quantity: 15 },
+      ],
+    },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return ((await res.json()) as { id: string }).id;
+}
 
 /** Abre la pantalla de la máquina en otra pestaña y espera a que se conecte. */
 export async function openMachine(context: BrowserContext, stationId: string): Promise<Page> {

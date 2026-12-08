@@ -10,6 +10,7 @@ import type {
   PurchaseRepository,
   StationCatalog,
 } from '../ports.js';
+import type { LineInfo, LineSpot, StationLine } from './station-line.js';
 
 // Vistas de solo lectura: montos en pesos y textos listos para pantalla y lector de pantalla.
 
@@ -21,6 +22,8 @@ export interface StationView {
   mode: 'push' | 'pass';
   online: boolean;
   paused: boolean;
+  /** Solo máquinas de una persona a la vez: ocupación y fila, sin datos de nadie. */
+  line: LineInfo | null;
   offers: {
     id: string;
     label: string;
@@ -31,7 +34,7 @@ export interface StationView {
   }[];
 }
 
-export function toStationView(station: Station, online: boolean): StationView {
+export function toStationView(station: Station, online: boolean, line: LineInfo | null = null): StationView {
   return {
     id: station.id,
     name: station.name,
@@ -40,6 +43,7 @@ export function toStationView(station: Station, online: boolean): StationView {
     mode: deliveryModeOf(station.kind),
     online,
     paused: station.paused ?? false,
+    line,
     offers: station.offers.map((o) => ({
       id: o.id,
       label: o.label,
@@ -69,9 +73,16 @@ export interface ActivationView {
   attempts: number;
   /** Falla atendida por el operador: la nota se muestra en el recibo. */
   resolution: { note: string; at: string } | null;
+  /** En fila: lugar y hora estimada en que enciende. */
+  line: LineSpot | null;
 }
 
-export function toActivationView(a: Activation, now: Date, includeCode: boolean): ActivationView {
+export function toActivationView(
+  a: Activation,
+  now: Date,
+  includeCode: boolean,
+  line: LineSpot | null = null,
+): ActivationView {
   const s = a.toSnapshot();
   return {
     id: s.id,
@@ -89,6 +100,7 @@ export function toActivationView(a: Activation, now: Date, includeCode: boolean)
     canExtend: a.canExtend(),
     attempts: a.attempts,
     resolution: s.resolution ?? null,
+    line,
   };
 }
 
@@ -121,6 +133,7 @@ export class GetPurchaseView {
     private readonly activations: ActivationRepository,
     private readonly clock: Clock,
     private readonly hasPhoto: (activationId: string) => boolean = () => false,
+    private readonly line?: Pick<StationLine, 'spot'>,
   ) {}
 
   execute(id: string): PurchaseView {
@@ -153,7 +166,9 @@ export class GetPurchaseView {
       expiresAt: s.expiresAt,
       paidAt: s.paidAt,
       extendsActivationId: s.extendsActivationId,
-      activation: activation ? toActivationView(activation, now, true) : null,
+      activation: activation
+        ? toActivationView(activation, now, true, this.line?.spot(activation) ?? null)
+        : null,
       photoUrl:
         activation?.purchaseId === id && this.hasPhoto(activation.id) ? `/api/purchases/${id}/photo` : null,
     };
@@ -164,16 +179,19 @@ export class ListStations {
   constructor(
     private readonly catalog: StationCatalog,
     private readonly presence: DevicePresence,
+    private readonly line?: Pick<StationLine, 'info'>,
   ) {}
 
   execute(): StationView[] {
-    return this.catalog.list().map((s) => toStationView(s, this.presence.isOnline(s.id)));
+    return this.catalog
+      .list()
+      .map((s) => toStationView(s, this.presence.isOnline(s.id), this.line?.info(s.id) ?? null));
   }
 
   one(id: string): StationView {
     const station = this.catalog.findById(id);
     if (!station) throw new NotFoundError('Estación');
-    return toStationView(station, this.presence.isOnline(id));
+    return toStationView(station, this.presence.isOnline(id), this.line?.info(id) ?? null);
   }
 }
 

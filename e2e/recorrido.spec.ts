@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { buyInKiosk, openMachine, payInSimulator } from './helpers';
+import { buyInKiosk, freshWasher, openMachine, payInSimulator } from './helpers';
 
 test('imprime al pagar: kiosco → pago → la impresora imprime y el recibo dice «¡Listo!»', async ({
   page,
@@ -41,9 +41,10 @@ test('casillero: al recargar la pantalla de la máquina no se vuelve a abrir', a
   await expect(locker.getByRole('main').getByText(/Esperando un pago/)).toBeVisible();
 });
 
-test('tiempo de uso: corre al encender y se recarga sin apagar', async ({ page, context }) => {
-  await openMachine(context, 'lavadora-3');
-  await buyInKiosk(page, 'lavadora-3', /1 minuto \(prueba\)/);
+test('tiempo de uso: corre al encender y se recarga sin apagar', async ({ page, context, request }) => {
+  const washer = await freshWasher(request, 'Recorrido');
+  await openMachine(context, washer);
+  await buyInKiosk(page, washer, /1 minuto \(prueba\)/);
   await payInSimulator(page);
   await expect(page.getByRole('heading', { name: '¡Se prendió!' })).toBeVisible();
   await expect(page.getByRole('main').getByText(/^0[01]:\d\d$/)).toBeVisible();

@@ -206,3 +206,38 @@ describe('atender fallas (iteración 6)', () => {
     expect(() => activation.resolve('nada', at)).toThrow();
   });
 });
+
+describe('Activation en fila (iteración 7)', () => {
+  it('espera sin mandar orden y al salir vuelve a la cola con sus minutos completos', () => {
+    const { activation } = timed(15);
+    expect(activation.wait(t0).map((e) => e.type)).toEqual(['ActivationWaiting']);
+    expect(activation.status).toBe('WAITING');
+    expect(activation.occupies(t0)).toBe(false);
+    expect(activation.canExtend()).toBe(true);
+    activation.extend('p2', 15, at(10));
+    expect(activation.endsAt).toBeNull(); // aún no enciende: la recarga solo suma
+    expect(activation.release(at(60)).map((e) => e.type)).toEqual(['ActivationQueued']);
+    expect(activation.release(at(61))).toEqual([]);
+    activation.start(at(120));
+    expect(activation.endsAt?.toISOString()).toBe(at(120 + 30 * 60).toISOString());
+  });
+
+  it('solo espera lo que aún no se manda a la máquina', () => {
+    const { activation } = timed();
+    activation.start(at(1));
+    expect(() => activation.wait(at(2))).toThrow(DomainError);
+  });
+
+  it('ocupa la máquina mientras la orden está enviada o el uso corre, más un margen de 2 min', () => {
+    const { activation } = timed(15);
+    expect(activation.occupies(t0)).toBe(true); // orden enviada, la máquina no ha respondido
+    expect(activation.estimatedFreeAt(t0)?.toISOString()).toBe(at(900).toISOString());
+    activation.start(at(60));
+    expect(activation.occupies(at(60 + 900))).toBe(true);
+    expect(activation.occupies(at(60 + 900 + 119))).toBe(true);
+    expect(activation.occupies(at(60 + 900 + 120))).toBe(false);
+    activation.finish('done', at(200));
+    expect(activation.occupies(at(200))).toBe(false);
+    expect(activation.estimatedFreeAt(at(200))).toBeNull();
+  });
+});

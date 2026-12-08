@@ -23,5 +23,6 @@ por sesión. Guía: `README.md`. Arquitectura: `docs/ARCHITECTURE.md`. Decisione
 - Celular como máquina (ADR 0009): todo actuador (`lib/phone.ts`) se detecta y es opcional; la máquina debe seguir funcionando sin linterna, cámara ni vibración. La cabina comprueba la cámara ANTES del ack. Las E2E usan la cámara falsa de Chromium (flags en `playwright.config.ts`).
 - Catálogo (ADR 0010): las máquinas viven en la tabla `stations` (se siembra una vez con el catálogo demo o `STATIONS_FILE`). El id y el tipo de una estación nunca cambian, y no se borran: se pausan. Precios y opciones se editan sin tocar lo vendido.
 - Fallas (ADR 0011): reintentar = orden NUEVA vía `issueCommand` (nunca reabrir la vieja); resolver deja `FAILED` + `resolution`. Máximo 3 intentos.
+- Fila (ADR 0012): en máquinas exclusivas (`isExclusive`, hoy tiempo de uso) la orden de encender sale SOLO por `StationLine.admit`/`advance`; no emitas `activate` directo para ellas. `WAITING` = pagada, sin orden. En E2E usa `freshWasher()`; no compartas `lavadora-3` entre pruebas.
 - Pruebas: los servidores de integración escuchan en `127.0.0.1` (en `::` macOS dejaba que otro proceso robara el puerto: 404/400 intermitentes). `audit()` en E2E también falla si la página se desborda de lado.
 - better-sqlite3 fijado en 12.4.1 (13.x truena con Node 22.12 en macOS).

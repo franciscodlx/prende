@@ -266,6 +266,17 @@ export class SqliteActivationRepository implements ActivationRepository {
     return rows.flatMap((row) => toActivation(row) ?? []);
   }
 
+  listOpen(stationId: string): Activation[] {
+    const rows = this.db
+      .prepare(
+        `SELECT snapshot FROM activations
+         WHERE station_id = ? AND status IN ('WAITING', 'QUEUED', 'RUNNING')
+         ORDER BY created_at, rowid`,
+      )
+      .all(stationId) as SnapshotRow[];
+    return rows.flatMap((row) => toActivation(row) ?? []);
+  }
+
   list(limit: number): Activation[] {
     const rows = this.db
       .prepare('SELECT snapshot FROM activations ORDER BY created_at DESC, rowid DESC LIMIT ?')

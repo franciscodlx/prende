@@ -8,7 +8,18 @@ import { buildContainer } from '../../src/main/container.js';
 export const ADMIN = 'token-de-prueba-prende-123';
 const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-export function boot(env: Record<string, string> = {}) {
+/** Reloj que la prueba adelanta a mano. */
+export function manualClock(start = new Date('2026-12-08T18:00:00Z')) {
+  let t = start.getTime();
+  return {
+    now: () => new Date(t),
+    advance: (ms: number) => {
+      t += ms;
+    },
+  };
+}
+
+export function boot(env: Record<string, string> = {}, clock?: { now(): Date }) {
   const config = loadConfig({
     PEY_MODE: 'simulator',
     DATABASE_PATH: ':memory:',
@@ -20,6 +31,7 @@ export function boot(env: Record<string, string> = {}) {
   });
   const holder: { app?: Express } = {};
   const container = buildContainer(config, silent, {
+    ...(clock ? { clock } : {}),
     deliver: async (body, headers) => {
       if (!holder.app) throw new Error('app no lista');
       const res = await request(holder.app).post('/webhooks/pey').set(headers).send(body);

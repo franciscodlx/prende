@@ -11,6 +11,7 @@ import type {
   StationCatalog,
   UnitOfWork,
 } from '../ports.js';
+import type { StationLine } from './station-line.js';
 
 export interface DeviceProtocolDeps {
   catalog: StationCatalog;
@@ -20,6 +21,8 @@ export interface DeviceProtocolDeps {
   uow: UnitOfWork;
   publisher: EventPublisher;
   clock: Clock;
+  /** Al terminar un uso, enciende a la siguiente persona de la fila. */
+  line: Pick<StationLine, 'advance'>;
 }
 
 export type AckResult = 'ok' | 'failed';
@@ -64,6 +67,7 @@ export class DeviceProtocol {
         events = activation.finish('failed', now, detail ?? 'la máquina no aplicó la recarga');
       }
       activations.save(activation);
+      if (activation.isFinished()) events.push(...this.deps.line.advance(stationId));
       return false;
     });
     this.deps.publisher.publish(events);
@@ -75,11 +79,12 @@ export class DeviceProtocol {
     this.deps.uow.run(() => {
       const activation = this.deps.activations.findById(activationId);
       if (activation?.stationId !== stationId) throw new NotFoundError('Activación');
-      if (activation.status === 'QUEUED') {
+      if (activation.status === 'QUEUED' || activation.status === 'WAITING') {
         throw new DomainError('INVALID_TRANSITION', 'Confirma la orden antes de reportar el resultado');
       }
       events = activation.finish(outcome, this.deps.clock.now(), detail);
       this.deps.activations.save(activation);
+      if (events.length > 0) events.push(...this.deps.line.advance(stationId));
     });
     this.deps.publisher.publish(events);
   }

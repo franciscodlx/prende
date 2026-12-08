@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { audit, buyInKiosk, deviceToken, enterAsOperator, openMachine, payInSimulator } from './helpers';
+import {
+  audit,
+  buyInKiosk,
+  deviceToken,
+  enterAsOperator,
+  freshWasher,
+  openMachine,
+  payInSimulator,
+} from './helpers';
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`modo ${scheme === 'light' ? 'claro' : 'oscuro'}`, () => {
@@ -14,9 +22,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await audit(page);
     });
 
-    test('recibo (por pagar, encendido y pase) sin violaciones', async ({ page, context }) => {
-      await openMachine(context, 'lavadora-3');
-      await buyInKiosk(page, 'lavadora-3', /1 minuto/);
+    test('recibo (por pagar, encendido y pase) sin violaciones', async ({ page, context, request }) => {
+      const washer = await freshWasher(request, 'A11y');
+      await openMachine(context, washer);
+      await buyInKiosk(page, washer, /1 minuto/);
       await audit(page);
       await payInSimulator(page);
       await expect(page.getByRole('heading', { name: '¡Se prendió!' })).toBeVisible();
