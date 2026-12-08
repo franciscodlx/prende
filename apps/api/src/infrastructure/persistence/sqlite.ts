@@ -5,7 +5,9 @@ import type {
   ActivationRepository,
   CommandOutbox,
   PaymentLedger,
+  PhotoStore,
   PurchaseRepository,
+  StoredPhoto,
   UnitOfWork,
   WebhookDelivery,
   WebhookInbox,
@@ -71,6 +73,13 @@ const MIGRATIONS: readonly string[] = [
      outcome TEXT NOT NULL,
      received_at TEXT NOT NULL
    );`,
+  // Iteración 4: tiras de la cabina de retratos (se borran solas, ADR 0009).
+  `CREATE TABLE activation_photos (
+     activation_id TEXT PRIMARY KEY REFERENCES activations(id),
+     bytes BLOB NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX activation_photos_age ON activation_photos(created_at);`,
 ];
 
 export function openDatabase(path: string): Db {
@@ -353,5 +362,37 @@ export class SqliteWebhookInbox implements WebhookInbox {
       outcome: r.outcome,
       receivedAt: r.received_at,
     }));
+  }
+}
+
+export class SqlitePhotoStore implements PhotoStore {
+  constructor(private readonly db: Db) {}
+
+  put(activationId: string, bytes: Uint8Array, createdAt: Date): void {
+    this.db
+      .prepare(
+        `INSERT INTO activation_photos (activation_id, bytes, created_at) VALUES (?, ?, ?)
+         ON CONFLICT(activation_id) DO UPDATE SET bytes = excluded.bytes, created_at = excluded.created_at`,
+      )
+      .run(activationId, Buffer.from(bytes), createdAt.toISOString());
+  }
+
+  get(activationId: string): StoredPhoto | null {
+    const row = this.db
+      .prepare('SELECT bytes, created_at FROM activation_photos WHERE activation_id = ?')
+      .get(activationId) as { bytes: Buffer; created_at: string } | undefined;
+    return row ? { bytes: new Uint8Array(row.bytes), createdAt: new Date(row.created_at) } : null;
+  }
+
+  has(activationId: string): boolean {
+    return (
+      this.db.prepare('SELECT 1 FROM activation_photos WHERE activation_id = ?').get(activationId) !==
+      undefined
+    );
+  }
+
+  deleteOlderThan(cutoff: Date): number {
+    return this.db.prepare('DELETE FROM activation_photos WHERE created_at < ?').run(cutoff.toISOString())
+      .changes;
   }
 }

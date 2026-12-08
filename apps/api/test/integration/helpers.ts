@@ -96,7 +96,8 @@ export async function connectDevice(baseUrl: string, stationId: string, token: s
     }
   })();
   const until = async (predicate: () => boolean, what: string) => {
-    const deadline = Date.now() + 2000;
+    // Holgado: con la máquina cargada (E2E en paralelo, CI) 2 s producía fallas intermitentes.
+    const deadline = Date.now() + 5000;
     while (!predicate()) {
       if (Date.now() > deadline) throw new Error(`La máquina no recibió: ${what}`);
       await new Promise<void>((resolve) => {

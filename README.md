@@ -125,11 +125,18 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
    `deploy/deploy.sh` para nitro-lab tras el túnel de Cloudflare, agente como servicio systemd
    (`deploy/install-device.sh`) con vigilante de latido, `pnpm smoke:live` y `pnpm container:smoke`,
    CI desde el hub `franciscodlx/ci-projects`. ADR 0008.
-4. ⏳ **Hardware real y demo** — impresión real por CUPS (`lp`), relé por GPIO, guion de la demo y prueba
-   del cargo de $1 con Pey en vivo.
+4. ✅ **Celulares como máquinas** — sin hardware, el teléfono es la máquina:
+   - la cámara frontal es la cabina de retratos (la tira llega al recibo y se borra en 24 h);
+   - la linterna es el relé de la lavadora;
+   - la vibración y el parpadeo abren el casillero;
+   - la cámara trasera lee el QR del pase.
+
+   Además: pantalla siempre encendida, cada máquina instalable como app, «Llévate este recibo» y el
+   guion de la demo con el Motorola y el Huawei ([docs/DEMO.md](docs/DEMO.md)). ADR 0009.
 
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Despliegue en el homelab](docs/DESPLIEGUE.md)
+- [Demo con dos celulares](docs/DEMO.md)
 - [Decisiones (ADR)](docs/adr/)

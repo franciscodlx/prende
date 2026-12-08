@@ -66,6 +66,8 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `POST /api/devices/:estación/commands/:id/ack` `{result: ok|failed, detail?}` (idempotente).
 - `POST /api/devices/:estación/activations/:id/report` `{outcome: done|failed, detail?}`.
 - `POST /api/devices/:estación/redeem` `{code}` — solo pases.
+- `POST /api/devices/:estación/activations/:id/photo` (JPEG crudo ≤ 4 MB) — solo cabinas, mientras la
+  activación está `RUNNING`. Quien pagó la ve en `GET /api/purchases/:id/photo` (24 h, ADR 0009).
 - Latido `: latido` cada 25 s. El agente reconecta si pasan 60 s sin bytes (`IDLE_TIMEOUT_MS`), con espera
   exponencial de hasta 30 s. Al reconectar recibe de nuevo lo pendiente y deduplica por id.
 

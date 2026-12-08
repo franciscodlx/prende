@@ -56,6 +56,7 @@ export interface PurchaseView {
   paidAt: string | null;
   extendsActivationId: string | null;
   activation: ActivationView | null;
+  photoUrl: string | null;
 }
 
 export interface ServerInfo {
@@ -182,6 +183,30 @@ export const api = {
       bearer: token,
       body: { outcome },
     }),
+  reportFailed: (stationId: string, token: string, activationId: string, detail: string) =>
+    request<undefined>(`/api/devices/${enc(stationId)}/activations/${enc(activationId)}/report`, {
+      method: 'POST',
+      bearer: token,
+      body: { outcome: 'failed', detail },
+    }),
+  /** La cabina sube la tira (JPEG crudo, no JSON). */
+  uploadPhoto: async (stationId: string, token: string, activationId: string, photo: Blob) => {
+    const res = await fetch(`/api/devices/${enc(stationId)}/activations/${enc(activationId)}/photo`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' },
+      body: photo,
+    });
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as {
+        error?: { message?: string; type?: string };
+      } | null;
+      throw new ApiError(
+        res.status,
+        json?.error?.type ?? 'ERROR',
+        json?.error?.message ?? 'No se pudo subir la foto',
+      );
+    }
+  },
   redeem: (stationId: string, token: string, code: string) =>
     request<{ remaining: number }>(`/api/devices/${enc(stationId)}/redeem`, {
       method: 'POST',

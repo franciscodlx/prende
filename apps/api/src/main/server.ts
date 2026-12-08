@@ -29,7 +29,16 @@ const logger = pino({
   ],
 });
 
-const { app, db, reconcile } = buildContainer(config, logger);
+const { app, db, reconcile, photos } = buildContainer(config, logger);
+
+// Las tiras de la cabina se borran solas (ADR 0009): al arrancar y cada hora.
+const purgePhotos = () => {
+  const deleted = photos.purgeExpired();
+  if (deleted > 0) logger.info({ deleted }, 'tiras de retratos vencidas borradas');
+};
+purgePhotos();
+const photoTimer = setInterval(purgePhotos, 3_600_000);
+photoTimer.unref();
 
 // Red de seguridad del webhook (ADR 0005): pregunta a Pey por las compras pendientes.
 const reconcileTimer =
@@ -63,6 +72,7 @@ const server = app.listen(config.port, () => {
 function shutdown(signal: string) {
   logger.info({ signal }, 'apagando');
   clearInterval(reconcileTimer);
+  clearInterval(photoTimer);
   server.close(() => {
     db.close();
     process.exit(0);

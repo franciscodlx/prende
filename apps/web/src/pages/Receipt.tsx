@@ -6,6 +6,7 @@ import { Layout } from '../components/Layout';
 import { Qr } from '../components/Qr';
 import { announce } from '../lib/announcer';
 import { KIND, purchaseSentence } from '../lib/format';
+import { passQrValue } from '../lib/pass';
 import { navigate } from '../lib/router';
 import { canSpeak, speak } from '../lib/speech';
 import { useEventSource } from '../lib/use-event-source';
@@ -167,14 +168,34 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
             <p className="code" aria-label={`Código ${a.accessCode.split('').join(' ')}`}>
               {a.accessCode}
             </p>
+            <Qr
+              value={passQrValue(a.stationId, a.accessCode)}
+              label={`Código QR de tu pase para la entrada de ${p.station.name}`}
+            />
             <p>
-              Tecléalo en la entrada. Te quedan <strong>{a.remaining}</strong> de {a.grantText}.
+              Muestra el QR a la cámara de la entrada o teclea el código. Te quedan{' '}
+              <strong>{a.remaining}</strong> de {a.grantText}.
             </p>
           </div>
         )}
 
         {a?.kind === 'time' && a.status === 'RUNNING' && a.endsAt && <TimeLeft endsAt={a.endsAt} />}
       </section>
+
+      {p.photoUrl && (
+        <section className="card" aria-labelledby="photos-title">
+          <h2 id="photos-title">Tus fotos</h2>
+          <img
+            className="strip"
+            src={p.photoUrl}
+            alt={`Tira de ${p.grantText} tomada en ${p.station.name}`}
+          />
+          <a className="button primary" href={p.photoUrl} download="prende-retratos.jpg">
+            Descargar mis fotos
+          </a>
+          <p className="muted small">Se borran solas en 24 horas. Solo las ve quien tiene este enlace.</p>
+        </section>
+      )}
 
       {!awaiting && p.status === 'PAID' && (
         <section className="card" aria-labelledby="steps-title">
@@ -196,6 +217,8 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
       )}
 
       {a?.canExtend && <TopUp stationId={p.station.id} activationId={a.id} />}
+
+      {!awaiting && <TakeAway stationId={p.station.id} />}
 
       <p className="muted small">Referencia {p.numRef}. Guarda este enlace: es tu recibo.</p>
     </Layout>
@@ -247,6 +270,30 @@ function TopUp({ stationId, activationId }: { stationId: string; activationId: s
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+/**
+ * En un kiosco compartido (el celular junto a la máquina) el recibo se queda en ESE equipo: con este QR
+ * quien pagó se lo lleva en su propio celular (sus fotos, su código de acceso, su tiempo restante).
+ */
+function TakeAway({ stationId }: { stationId: string }) {
+  const url = `${window.location.origin}${window.location.pathname}`;
+  return (
+    <section className="card take-away" aria-labelledby="take-title">
+      <h2 id="take-title">Llévate este recibo</h2>
+      <Qr value={url} label="Código QR con el enlace a este recibo" />
+      <p className="muted">Escanéalo con la cámara de tu celular.</p>
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          navigate(`/k/${stationId}`);
+        }}
+      >
+        Volver al kiosco
+      </button>
     </section>
   );
 }

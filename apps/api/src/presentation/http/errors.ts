@@ -20,6 +20,7 @@ const DOMAIN_STATUS: Record<DomainError['code'], number> = {
   NOT_EXTENDABLE: 409,
   INVALID_TRANSITION: 409,
   INVALID_CODE: 403,
+  INVALID_PHOTO: 422,
 };
 
 export function errorHandler(logger: Logger) {
@@ -45,6 +46,13 @@ export function errorHandler(logger: Logger) {
     } else if (error instanceof PaymentProviderError) {
       logger.error({ status: error.status, type: error.providerType }, error.message);
       sendProviderError(res, error);
+    } else if (isClientHttpError(error)) {
+      res.status(error.status).json({
+        error: {
+          type: error.status === 413 ? 'TOO_LARGE' : 'INVALID_REQUEST',
+          message: error.status === 413 ? 'El archivo es demasiado grande' : 'Solicitud inválida',
+        },
+      });
     } else if (error instanceof SyntaxError) {
       res.status(400).json({ error: { type: 'INVALID_JSON', message: 'JSON inválido' } });
     } else {
@@ -52,6 +60,13 @@ export function errorHandler(logger: Logger) {
       res.status(500).json({ error: { type: 'INTERNAL', message: 'Algo salió mal' } });
     }
   };
+}
+
+/** Errores 4xx de body-parser (cuerpo demasiado grande, tipo no soportado…). */
+function isClientHttpError(error: unknown): error is { status: number } {
+  if (typeof error !== 'object' || error === null || !('status' in error)) return false;
+  const { status } = error;
+  return typeof status === 'number' && status >= 400 && status < 500 && !(error instanceof SyntaxError);
 }
 
 /**

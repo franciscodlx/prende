@@ -51,6 +51,7 @@ describe('formato', () => {
     expiresAt: '',
     paidAt: null,
     extendsActivationId: null,
+    photoUrl: null,
     activation: {
       id: 'a',
       stationId: 'cowork',
@@ -117,5 +118,49 @@ describe('máquina virtual', () => {
   it('el trabajo dura según el tipo', () => {
     expect(workDurationMs(cmd({ kind: 'print', grant: { quantity: 10, unit: 'page' } }))).toBe(4200);
     expect(workDurationMs(cmd())).toBe(0);
+  });
+});
+
+describe('pase por QR', () => {
+  it('ida y vuelta, solo para su estación', async () => {
+    const { passQrValue, parsePassQr } = await import('./pass');
+    const qr = passQrValue('cowork', '042917');
+    expect(parsePassQr(qr, 'cowork')).toBe('042917');
+    expect(parsePassQr(` ${qr}\n`, 'cowork')).toBe('042917');
+    expect(parsePassQr(qr, 'otra-entrada')).toBeNull();
+    expect(parsePassQr('042917', 'cowork')).toBeNull();
+    expect(parsePassQr('PRENDE:cowork:04291', 'cowork')).toBeNull();
+  });
+
+  it('el mismo QR frente a la cámara no gasta más de una entrada por ventana', async () => {
+    const { ScanGuard } = await import('./pass');
+    let t = 0;
+    const guard = new ScanGuard(8000, () => t);
+    expect(guard.allow('111111')).toBe(true);
+    t = 300;
+    expect(guard.allow('111111')).toBe(false);
+    expect(guard.allow('222222')).toBe(true);
+    t = 9000;
+    expect(guard.allow('111111')).toBe(true);
+  });
+});
+
+describe('tira de la cabina', () => {
+  it('una columna hasta 4 fotos, dos columnas para 8', async () => {
+    const { stripLayout, FRAME } = await import('./strip');
+    const four = stripLayout(4);
+    expect(four.cells).toHaveLength(4);
+    expect(new Set(four.cells.map((c) => c.x)).size).toBe(1);
+    expect(four.width).toBe(FRAME.width + 48);
+    const eight = stripLayout(8);
+    expect(new Set(eight.cells.map((c) => c.x)).size).toBe(2);
+    expect(eight.height).toBeLessThan(four.height * 1.01 + 1);
+  });
+
+  it('recorta al centro a 4:3 cámaras anchas y verticales', async () => {
+    const { cropTo4x3 } = await import('./strip');
+    expect(cropTo4x3(1920, 1080)).toEqual({ sx: 240, sy: 0, sw: 1440, sh: 1080 });
+    expect(cropTo4x3(720, 1280)).toEqual({ sx: 0, sy: 370, sw: 720, sh: 540 });
+    expect(cropTo4x3(640, 480)).toEqual({ sx: 0, sy: 0, sw: 640, sh: 480 });
   });
 });

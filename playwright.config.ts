@@ -21,10 +21,14 @@ export default defineConfig({
     locale: 'es-MX',
     timezoneId: 'America/Mexico_City',
     trace: 'retain-on-failure',
+    // Cámara falsa de Chromium (patrón de prueba animado) con permiso concedido: la cabina de
+    // retratos y el lector de QR se prueban de verdad, sin hardware.
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+    permissions: ['camera'],
   },
   projects: [
-    { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
-    { name: 'celular', use: { ...devices['Pixel 7'] } },
+    { name: 'escritorio', use: { ...devices['Desktop Chrome'], permissions: ['camera'] } },
+    { name: 'celular', use: { ...devices['Pixel 7'], permissions: ['camera'] } },
   ],
   webServer: {
     command: 'pnpm --filter @prende/web build && pnpm --filter @prende/api exec tsx src/main/server.ts',

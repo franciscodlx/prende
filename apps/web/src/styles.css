@@ -373,7 +373,8 @@ button,
   justify-content: center;
   gap: 0.4rem;
 }
-button.primary {
+button.primary,
+.button.primary {
   background: var(--color-brand);
   color: var(--color-on-brand);
 }
@@ -779,4 +780,116 @@ button.simulate {
 }
 main:has(.machine) {
   inline-size: min(100% - 2rem, 56rem);
+}
+
+/* ── Iteración 4: el celular como máquina ─────────────────────────────────── */
+.checklist {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.checklist li.no,
+.checklist li.denied {
+  color: var(--color-muted);
+}
+.checklist li.denied strong {
+  color: var(--color-danger);
+}
+
+/* Cabina: vista previa en espejo (como un espejo real), número gigante y destello al disparar. */
+.booth {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 4 / 3;
+}
+.booth video {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+.booth-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: clamp(6rem, 4rem + 20vw, 14rem);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 0.3em #000;
+  font-variant-numeric: tabular-nums;
+}
+.booth-caption {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  margin: 0;
+  padding: 0.5rem;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+.booth.flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .booth.flash::after {
+    animation: destello 300ms ease-out forwards;
+  }
+  @keyframes destello {
+    to {
+      background: rgb(255 255 255 / 0);
+    }
+  }
+}
+.strip-preview {
+  margin: 0;
+  text-align: center;
+}
+.strip-preview img,
+img.strip {
+  display: block;
+  margin-inline: auto;
+  max-inline-size: 100%;
+  max-block-size: 70vh;
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
+}
+img.strip {
+  margin-block-end: 1rem;
+}
+.scanner video {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 50vh;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: #000;
+}
+.take-away {
+  text-align: center;
+}
+.take-away .qr {
+  margin-inline: auto;
+}
+dialog.pair {
+  max-inline-size: min(100% - 2rem, 28rem);
+  text-align: center;
+  color: var(--color-text);
+}
+dialog.pair::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+dialog.pair .qr {
+  margin-inline: auto;
 }

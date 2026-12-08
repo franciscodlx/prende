@@ -1,6 +1,7 @@
 import type { Clock, IdGenerator, PaymentGateway } from '../application/ports.js';
 import { CreatePurchase } from '../application/use-cases/create-purchase.js';
 import { DeviceProtocol } from '../application/use-cases/device-protocol.js';
+import { PhotoBooth } from '../application/use-cases/photos.js';
 import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
 import { PaymentApplier } from '../application/use-cases/payment-applier.js';
 import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
@@ -13,6 +14,7 @@ import {
   SqliteActivationRepository,
   SqliteCommandOutbox,
   SqlitePaymentLedger,
+  SqlitePhotoStore,
   SqlitePurchaseRepository,
   SqliteUnitOfWork,
   SqliteWebhookInbox,
@@ -53,6 +55,13 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
   const outbox = new SqliteCommandOutbox(db);
   const uow = new SqliteUnitOfWork(db);
   const inbox = new SqliteWebhookInbox(db);
+  const photos = new PhotoBooth({
+    activations,
+    photos: new SqlitePhotoStore(db),
+    publisher: bus,
+    clock,
+    retentionHours: config.photoRetentionHours,
+  });
 
   const deliver: WebhookDelivery =
     overrides.deliver ??
@@ -141,7 +150,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
         maxPurchasesPerMinute: config.maxPurchasesPerMinute,
       },
     }),
-    getPurchaseView: new GetPurchaseView(catalog, purchases, activations, clock),
+    getPurchaseView: new GetPurchaseView(catalog, purchases, activations, clock, (id) => photos.hasPhoto(id)),
     listActivations: new ListActivations(activations, clock),
     handleNotification,
     reconcile: runReconcile,
@@ -155,6 +164,7 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       publisher: bus,
       clock,
     }),
+    photos,
     presence,
     deviceTokenFor: (stationId) => deviceAuth.tokenFor(stationId),
     events: bus,
@@ -165,5 +175,5 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     ...(config.webDist ? { staticDir: config.webDist } : {}),
   });
 
-  return { app, db, bus, signer, simulator, deviceAuth, catalog, reconcile: runReconcile };
+  return { app, db, bus, signer, simulator, deviceAuth, catalog, photos, reconcile: runReconcile };
 }

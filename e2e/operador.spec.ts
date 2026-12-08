@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { buyInKiosk, enterAsOperator, openMachine, payInSimulator } from './helpers';
+import { audit, buyInKiosk, enterAsOperator, openMachine, payInSimulator } from './helpers';
 
 test('el operador ve máquinas, activaciones en vivo y las notificaciones del banco', async ({
   page,
@@ -41,4 +41,16 @@ test('un token equivocado devuelve a la entrada con el motivo', async ({ page })
   await page.getByLabel('Token del operador').fill('token-equivocado-123');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('alert')).toContainText('no coincide');
+});
+
+test('conectar un celular: el operador muestra el QR con el enlace de la máquina', async ({ page }) => {
+  await page.goto('/operador');
+  await enterAsOperator(page);
+  await page.getByRole('button', { name: 'Conectar un celular como Cabina de retratos' }).click();
+  const dialog = page.getByRole('dialog', { name: /Conectar un celular como «Cabina de retratos»/ });
+  await expect(dialog.getByRole('img', { name: /Código QR para conectar/ })).toBeVisible();
+  await expect(dialog.getByText(/no lo proyectes/)).toBeVisible();
+  await audit(page);
+  await dialog.getByRole('button', { name: 'Listo, cerrar' }).click();
+  await expect(dialog).toBeHidden();
 });

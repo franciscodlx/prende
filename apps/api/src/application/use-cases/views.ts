@@ -94,6 +94,8 @@ export interface PurchaseView {
   paidAt: string | null;
   extendsActivationId: string | null;
   activation: ActivationView | null;
+  /** Tira de la cabina de retratos, cuando ya la subió la máquina. */
+  photoUrl: string | null;
 }
 
 /** Recibo de la compra. El id es un UUID inadivinable: el enlace funciona como recibo privado. */
@@ -103,6 +105,7 @@ export class GetPurchaseView {
     private readonly purchases: PurchaseRepository,
     private readonly activations: ActivationRepository,
     private readonly clock: Clock,
+    private readonly hasPhoto: (activationId: string) => boolean = () => false,
   ) {}
 
   execute(id: string): PurchaseView {
@@ -136,6 +139,8 @@ export class GetPurchaseView {
       paidAt: s.paidAt,
       extendsActivationId: s.extendsActivationId,
       activation: activation ? toActivationView(activation, now, true) : null,
+      photoUrl:
+        activation?.purchaseId === id && this.hasPhoto(activation.id) ? `/api/purchases/${id}/photo` : null,
     };
   }
 }

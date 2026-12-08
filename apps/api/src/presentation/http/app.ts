@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import type { DevicePresence, EventStream } from '../../application/ports.js';
 import type { CreatePurchase } from '../../application/use-cases/create-purchase.js';
 import type { DeviceProtocol } from '../../application/use-cases/device-protocol.js';
+import type { PhotoBooth } from '../../application/use-cases/photos.js';
+import { PHOTO_MAX_BYTES } from '../../domain/photo.js';
 import type { HandlePaymentNotification } from '../../application/use-cases/handle-payment-notification.js';
 import type { GetPaymentDiagnostics } from '../../application/use-cases/payment-diagnostics.js';
 import type { GetPurchaseView, ListActivations, ListStations } from '../../application/use-cases/views.js';
@@ -10,6 +12,7 @@ import type { DeviceCommand } from '../../domain/device-command.js';
 import type { DomainEvent } from '../../domain/events.js';
 import { bearerOf, requireAdmin } from './auth.js';
 import { errorHandler } from './errors.js';
+import { buildManifest } from './manifest.js';
 import type { Logger } from './logger.js';
 import { ackBody, createPurchaseBody, redeemBody, reportBody, simulateBody } from './schemas.js';
 import { openSse } from './sse.js';
@@ -29,6 +32,7 @@ export interface HttpDeps {
   reconcile: () => Promise<{ checked: number; applied: number; failed: number }>;
   diagnostics: GetPaymentDiagnostics;
   device: DeviceProtocol;
+  photos: PhotoBooth;
   presence: DevicePresence;
   deviceTokenFor: (stationId: string) => string;
   events: EventStream;
@@ -67,7 +71,8 @@ export function createHttpApp(deps: HttpDeps): Express {
       // que funcione en http://localhost (en producción TLS lo pone Cloudflare).
       contentSecurityPolicy: {
         directives: {
-          'img-src': ["'self'", 'data:'],
+          // blob: para la vista previa de la tira en la cabina (canvas → JPEG local).
+          'img-src': ["'self'", 'data:', 'blob:'],
           'script-src': ["'self'", 'https://static.cloudflareinsights.com'],
           'connect-src': ["'self'", 'https://cloudflareinsights.com'],
           upgradeInsecureRequests: null,
@@ -75,6 +80,17 @@ export function createHttpApp(deps: HttpDeps): Express {
       },
     }),
   );
+
+  app.get('/manifest.webmanifest', (req, res) => {
+    const manifest = buildManifest(req.query['start'], (id) => {
+      try {
+        return deps.listStations.one(id).name;
+      } catch {
+        return null;
+      }
+    });
+    res.type('application/manifest+json').set('Cache-Control', 'no-cache').send(JSON.stringify(manifest));
+  });
 
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true, mode: deps.simulate ? 'simulator' : 'live' });
@@ -122,6 +138,19 @@ export function createHttpApp(deps: HttpDeps): Express {
   // ── Recibo privado (el id es un UUID inadivinable) ──
   app.get('/api/purchases/:id', (req, res) => {
     res.json(deps.getPurchaseView.execute(req.params.id));
+  });
+
+  // Tira de retratos: privada como el recibo (mismo UUID) y temporal (ADR 0009).
+  app.get('/api/purchases/:id/photo', (req, res) => {
+    const photo = deps.photos.forPurchase(req.params.id);
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'image/jpeg',
+        'Cache-Control': 'private, max-age=300',
+        'Content-Disposition': 'inline; filename="prende-retratos.jpg"',
+      })
+      .end(Buffer.from(photo.bytes));
   });
 
   app.get('/api/purchases/:id/stream', (req, res) => {
@@ -185,6 +214,22 @@ export function createHttpApp(deps: HttpDeps): Express {
     deps.device.report(stationId, req.params.activationId, body.outcome, body.detail);
     res.status(204).end();
   });
+
+  // La cabina sube la tira (JPEG crudo). Se autentica ANTES de leer el cuerpo: nadie sin token
+  // nos hace guardar 4 MB en memoria.
+  app.post(
+    '/api/devices/:stationId/activations/:activationId/photo',
+    (req, _res, next) => {
+      device(req);
+      next();
+    },
+    express.raw({ type: 'image/jpeg', limit: PHOTO_MAX_BYTES }),
+    (req, res) => {
+      const bytes = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : new Uint8Array();
+      deps.photos.attach(req.params.stationId, req.params.activationId, bytes);
+      res.status(204).end();
+    },
+  );
 
   app.post('/api/devices/:stationId/redeem', (req, res) => {
     const stationId = device(req);

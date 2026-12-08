@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type ActivationView, type StationView } from '../api';
 import { AdminGate } from '../components/AdminGate';
 import { LivePill } from '../components/bits';
 import { Layout, Link } from '../components/Layout';
 import { PaymentHealth } from '../components/PaymentHealth';
+import { Qr } from '../components/Qr';
 import { useAdminSession } from '../lib/admin-session';
 import { announce } from '../lib/announcer';
 import { formatTime, KIND } from '../lib/format';
@@ -90,6 +91,11 @@ function Dashboard() {
   };
 
   const names = new Map(stations.map((s) => [s.id, s.name]));
+  const [pairing, setPairing] = useState<{ name: string; url: string } | null>(null);
+  const pairPhone = async (stationId: string, name: string) => {
+    const link = await api.deviceLink(stationId);
+    setPairing({ name, url: link.deviceUrl });
+  };
 
   return (
     <>
@@ -124,6 +130,9 @@ function Dashboard() {
                     <button type="button" className="link" onClick={() => void openMachine(s.id)}>
                       Pantalla de la máquina<span className="visually-hidden"> {s.name}</span>
                     </button>
+                    <button type="button" className="link" onClick={() => void pairPhone(s.id, s.name)}>
+                      Conectar un celular<span className="visually-hidden"> como {s.name}</span>
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -131,6 +140,15 @@ function Dashboard() {
           </tbody>
         </table>
       </section>
+
+      {pairing && (
+        <PairDialog
+          {...pairing}
+          onClose={() => {
+            setPairing(null);
+          }}
+        />
+      )}
 
       <section className="card" aria-labelledby="act-title">
         <h2 id="act-title">Activaciones recientes</h2>
@@ -159,5 +177,33 @@ function Dashboard() {
 
       <PaymentHealth refreshKey={tick} />
     </>
+  );
+}
+
+/**
+ * Convertir un celular en la máquina: se escanea este QR con su cámara y queda conectado. El QR lleva el
+ * token de la estación (después del #): es la llave de la máquina, así que se advierte no proyectarlo.
+ */
+function PairDialog({ name, url, onClose }: { name: string; url: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+    };
+  }, []);
+  return (
+    <dialog ref={ref} className="card pair" aria-labelledby="pair-title" onClose={onClose}>
+      <h2 id="pair-title">Conectar un celular como «{name}»</h2>
+      <p>Escanea este código con la cámara del celular que será la máquina y toca «Preparar este celular».</p>
+      <Qr value={url} label={`Código QR para conectar un celular como ${name}`} />
+      <p className="error-banner">
+        Este código es la llave de la máquina: no lo proyectes ni lo compartas. Ciérralo al terminar.
+      </p>
+      <button type="button" className="primary" onClick={onClose} autoFocus>
+        Listo, cerrar
+      </button>
+    </dialog>
   );
 }

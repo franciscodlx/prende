@@ -2,33 +2,55 @@ import { type SubmitEvent, useCallback, useEffect, useMemo, useRef, useState } f
 import { api, ApiError, type MachineCommand, type StationView } from '../api';
 import { LivePill, TimeLeft } from '../components/bits';
 import { Layout } from '../components/Layout';
+import { PhoneSetup } from '../components/PhoneSetup';
+import { canScan, QrScanner } from '../components/QrScanner';
 import { announce } from '../lib/announcer';
+import { Booth } from '../lib/booth';
 import { formText, KIND } from '../lib/format';
 import { decide, type MachineState, storageSeen, workDurationMs } from '../lib/machine';
+import { beep, blink, buzz, torch, useWakeLock } from '../lib/phone';
 import { speak } from '../lib/speech';
 import { useEventSource } from '../lib/use-event-source';
 
 const tokenKey = (stationId: string) => `prende.machine.${stationId}.token`;
 
-/** El token llega en el fragmento (#token=…), que nunca viaja al servidor; se guarda y se borra de la URL. */
-function useMachineToken(stationId: string): [string | null, (t: string) => void] {
+/**
+ * El token llega en el fragmento (#token=…), que nunca viaja al servidor; se guarda y se borra de la
+ * URL. Va en localStorage: un celular dedicado a ser la máquina debe reconectarse solo tras reiniciar
+ * el navegador o abrirse desde el ícono instalado (ADR 0009). «Olvidar este celular» lo borra.
+ */
+function useMachineToken(stationId: string): [string | null, (t: string | null) => void] {
   const [token, setToken] = useState<string | null>(() => {
     const fromHash = new URLSearchParams(window.location.hash.slice(1)).get('token');
     if (fromHash) {
-      sessionStorage.setItem(tokenKey(stationId), fromHash);
+      localStorage.setItem(tokenKey(stationId), fromHash);
       history.replaceState(null, '', window.location.pathname);
       return fromHash;
     }
-    return sessionStorage.getItem(tokenKey(stationId));
+    return localStorage.getItem(tokenKey(stationId));
   });
   const save = useCallback(
-    (t: string) => {
-      sessionStorage.setItem(tokenKey(stationId), t);
+    (t: string | null) => {
+      if (t) localStorage.setItem(tokenKey(stationId), t);
+      else localStorage.removeItem(tokenKey(stationId));
       setToken(t);
     },
     [stationId],
   );
   return [token, save];
+}
+
+/** Al instalarla («Agregar a la pantalla principal»), el ícono abre directo ESTA máquina. */
+function useStationManifest(stationId: string): void {
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link) return;
+    const previous = link.href;
+    link.href = `/manifest.webmanifest?start=${encodeURIComponent(`/m/${stationId}`)}`;
+    return () => {
+      link.href = previous;
+    };
+  }, [stationId]);
 }
 
 /**
@@ -38,6 +60,8 @@ function useMachineToken(stationId: string): [string | null, (t: string) => void
 export function Machine({ stationId }: { stationId: string }) {
   const [token, saveToken] = useMachineToken(stationId);
   const [station, setStation] = useState<StationView | null>(null);
+  useWakeLock(token !== null);
+  useStationManifest(stationId);
 
   useEffect(() => {
     api
@@ -56,15 +80,52 @@ export function Machine({ stationId }: { stationId: string }) {
       </Layout>
     );
   }
+  const forget = () => {
+    saveToken(null);
+  };
   return station.mode === 'pass' ? (
-    <Gate station={station} token={token} />
+    <Gate station={station} token={token} onForget={forget} />
   ) : (
-    <PushMachine station={station} token={token} />
+    <PushMachine station={station} token={token} onForget={forget} />
   );
 }
 
-function PushMachine({ station, token }: { station: StationView; token: string }) {
+function ForgetButton({ onForget }: { onForget: () => void }) {
+  return (
+    <button
+      type="button"
+      className="link"
+      onClick={() => {
+        if (confirm('¿Desconectar este celular de la máquina? Necesitarás el enlace del operador.'))
+          onForget();
+      }}
+    >
+      Olvidar este celular
+    </button>
+  );
+}
+
+type Shooting = { shot: number; of: number; count: number | 'flash' | null } | null;
+
+function PushMachine({
+  station,
+  token,
+  onForget,
+}: {
+  station: StationView;
+  token: string;
+  onForget: () => void;
+}) {
   const [state, setState] = useState<MachineState>({ phase: 'idle' });
+  const [shooting, setShooting] = useState<Shooting>(null);
+  const [strip, setStrip] = useState<string | null>(null);
+  const booth = useMemo(() => (station.kind === 'photo' ? new Booth() : null), [station.kind]);
+  useEffect(
+    () => () => {
+      booth?.close();
+    },
+    [booth],
+  );
   const [online, setOnline] = useState(false);
   const [failNext, setFailNext] = useState(false);
   const [rejected, setRejected] = useState(false);
@@ -109,10 +170,20 @@ function PushMachine({ station, token }: { station: StationView; token: string }
         show({ phase: 'idle' }, 'La máquina reportó una falla.');
         return;
       }
+      // La cabina sin cámara no puede cumplir: lo dice ANTES de encender (el pago queda registrado).
+      if (booth && !(await booth.open())) {
+        seen.add(command.id);
+        await api.ack(station.id, token, command.id, 'failed', 'la cámara de la cabina no está disponible');
+        show({ phase: 'idle' }, 'La cabina no tiene cámara disponible. Avisa al encargado.');
+        return;
+      }
       show({ phase: 'working', command }, `${k.doing}: ${command.label}.`);
       seen.add(command.id);
       await api.ack(station.id, token, command.id, 'ok');
+      buzz([200, 80, 200]);
+      void beep(2, 990);
       if (command.kind === 'time') {
+        void torch(true);
         show({
           phase: 'timed',
           activationId: command.activationId,
@@ -121,11 +192,36 @@ function PushMachine({ station, token }: { station: StationView; token: string }
         });
         return;
       }
+      if (booth) {
+        try {
+          const photo = await booth.shoot(
+            command.grant.quantity,
+            setShooting,
+            `Prende · ${station.name} · ${new Date().toLocaleDateString('es-MX', { dateStyle: 'medium' })}`,
+          );
+          setStrip((old) => {
+            if (old) URL.revokeObjectURL(old);
+            return URL.createObjectURL(photo);
+          });
+          await api.uploadPhoto(station.id, token, command.activationId, photo);
+          await api.report(station.id, token, command.activationId, 'done');
+          show({ phase: 'finished', label: command.label, kind: command.kind }, `Listo. ${k.done}`);
+        } catch (e) {
+          setShooting(null);
+          const detail = e instanceof Error ? e.message : 'la cabina no pudo tomar las fotos';
+          await api.reportFailed(station.id, token, command.activationId, detail);
+          show({ phase: 'idle' }, 'La cabina no pudo terminar. Avisa al encargado.');
+        }
+        return;
+      }
+      if (command.kind === 'locker') void blink(3);
+      if (command.kind === 'print') void beep(Math.min(command.grant.quantity, 10), 520, 80);
       await new Promise((r) => setTimeout(r, workDurationMs(command)));
       await api.report(station.id, token, command.activationId, 'done');
+      void beep(1, 1320, 250);
       show({ phase: 'finished', label: command.label, kind: command.kind }, `Listo. ${k.done}`);
     },
-    [seen, station.id, token, show, k],
+    [seen, station.id, station.name, token, show, k, booth],
   );
 
   useEventSource(
@@ -146,17 +242,24 @@ function PushMachine({ station, token }: { station: StationView; token: string }
   // Tras un «listo», la pantalla vuelve a esperar al siguiente cliente.
   useEffect(() => {
     if (state.phase !== 'finished') return;
-    const id = setTimeout(() => {
-      setState({ phase: 'idle' });
-    }, 8000);
+    const id = setTimeout(
+      () => {
+        setState({ phase: 'idle' });
+        setStrip(null);
+      },
+      station.kind === 'photo' ? 20_000 : 8000,
+    );
     return () => {
       clearTimeout(id);
     };
-  }, [state.phase]);
+  }, [state.phase, station.kind]);
 
   const onTimeEnd = useCallback(() => {
     const current = stateRef.current;
     if (current.phase !== 'timed') return;
+    void torch(false);
+    buzz(400);
+    void beep(3, 440, 200);
     void api.report(station.id, token, current.activationId, 'done');
     show({ phase: 'finished', label: current.label, kind: 'time' }, `Tiempo terminado. ${k.done}`);
   }, [station.id, token, show, k]);
@@ -184,16 +287,21 @@ function PushMachine({ station, token }: { station: StationView; token: string }
         <h1 id="machine-title" tabIndex={-1}>
           {station.name}
         </h1>
+        {booth && (
+          <BoothView booth={booth} shooting={shooting} strip={state.phase === 'finished' ? strip : null} />
+        )}
         <div className="machine-screen">
-          <span className="machine-emoji" aria-hidden="true">
-            {state.phase === 'idle' ? '💤' : k.emoji}
-          </span>
+          {!booth && (
+            <span className="machine-emoji" aria-hidden="true">
+              {state.phase === 'idle' ? '💤' : k.emoji}
+            </span>
+          )}
           {state.phase === 'idle' && (
             <p className="big">
               Esperando un pago. Compra en el kiosco: <strong>/k/{station.id}</strong>
             </p>
           )}
-          {state.phase === 'working' && (
+          {state.phase === 'working' && !shooting && (
             <p className="big">
               {k.doing}: <strong>{state.command.label}</strong>
             </p>
@@ -207,6 +315,11 @@ function PushMachine({ station, token }: { station: StationView; token: string }
           {state.phase === 'finished' && <p className="big">¡Listo! {k.done}</p>}
         </div>
       </section>
+      <PhoneSetup
+        torch={station.kind === 'time' || station.kind === 'locker'}
+        camera={booth ? 'user' : null}
+        onReady={() => void booth?.open()}
+      />
       <section className="card" aria-labelledby="demo-title">
         <h2 id="demo-title">Controles de la demo</h2>
         <div className="field-check">
@@ -220,37 +333,83 @@ function PushMachine({ station, token }: { station: StationView; token: string }
           />
           <label htmlFor="fail-next">Simular una falla en la próxima orden (por ejemplo, sin papel)</label>
         </div>
+        <ForgetButton onForget={onForget} />
       </section>
     </Layout>
   );
 }
 
-/** Entrada de acceso por sesión: valida el código del pase. */
-function Gate({ station, token }: { station: StationView; token: string }) {
+/** Vista previa en espejo, cuenta regresiva gigante y destello al disparar; al final, la tira. */
+function BoothView({ booth, shooting, strip }: { booth: Booth; shooting: Shooting; strip: string | null }) {
+  const attach = useCallback(
+    (v: HTMLVideoElement | null) => {
+      booth.attach(v);
+      if (v) void v.play().catch(() => undefined);
+    },
+    [booth],
+  );
+  if (strip) {
+    return (
+      <figure className="strip-preview">
+        <img src={strip} alt="La tira de fotos que se acaba de tomar" />
+        <figcaption>Tus fotos ya están en tu recibo.</figcaption>
+      </figure>
+    );
+  }
+  return (
+    <div className={`booth ${shooting?.count === 'flash' ? 'flash' : ''}`}>
+      <video ref={attach} muted playsInline autoPlay aria-hidden="true" />
+      {shooting && shooting.count !== null && (
+        <p className="booth-count" aria-hidden="true">
+          {shooting.count === 'flash' ? '📸' : shooting.count}
+        </p>
+      )}
+      {shooting && (
+        <p className="booth-caption">
+          Foto {shooting.shot} de {shooting.of}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Entrada de acceso por sesión: valida el código del pase (QR del recibo o teclado). */
+function Gate({ station, token, onForget }: { station: StationView; token: string; onForget: () => void }) {
+  const [scan, setScan] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  const validate = useCallback(
+    async (code: string) => {
+      setBusy(true);
+      try {
+        const r = await api.redeem(station.id, token, code);
+        const text = `Adelante. Te quedan ${r.remaining} ${r.remaining === 1 ? 'entrada' : 'entradas'}.`;
+        setResult({ ok: true, text });
+        announce(text);
+        speak(text);
+        buzz(200);
+        void beep(2, 990);
+      } catch (err) {
+        const text = err instanceof ApiError ? err.message : 'No se pudo validar.';
+        setResult({ ok: false, text });
+        announce(text);
+        buzz([100, 60, 100, 60, 100]);
+        void beep(1, 220, 400);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [station.id, token],
+  );
+
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    const code = formText(new FormData(form), 'code');
-    setBusy(true);
-    try {
-      const r = await api.redeem(station.id, token, code);
-      const text = `Adelante. Te quedan ${r.remaining} ${r.remaining === 1 ? 'entrada' : 'entradas'}.`;
-      setResult({ ok: true, text });
-      announce(text);
-      speak(text);
-    } catch (err) {
-      const text = err instanceof ApiError ? err.message : 'No se pudo validar.';
-      setResult({ ok: false, text });
-      announce(text);
-    } finally {
-      setBusy(false);
-      form.reset();
-      input.current?.focus();
-    }
+    await validate(formText(new FormData(form), 'code'));
+    form.reset();
+    input.current?.focus();
   };
 
   return (
@@ -266,6 +425,20 @@ function Gate({ station, token }: { station: StationView; token: string }) {
             {result.text}
           </p>
         )}
+        {canScan() && (
+          <div className="field-check">
+            <input
+              id="scan-qr"
+              type="checkbox"
+              checked={scan}
+              onChange={(e) => {
+                setScan(e.target.checked);
+              }}
+            />
+            <label htmlFor="scan-qr">Leer el QR del recibo con la cámara</label>
+          </div>
+        )}
+        {scan && <QrScanner stationId={station.id} onCode={(code) => void validate(code)} />}
         <form onSubmit={(e) => void onSubmit(e)}>
           <div className="field">
             <label htmlFor="code">Código de acceso</label>
@@ -294,6 +467,8 @@ function Gate({ station, token }: { station: StationView; token: string }) {
           </button>
         </form>
       </section>
+      <PhoneSetup torch={false} camera={canScan() ? 'environment' : null} />
+      <ForgetButton onForget={onForget} />
     </Layout>
   );
 }

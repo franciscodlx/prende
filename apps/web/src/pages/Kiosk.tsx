@@ -4,6 +4,7 @@ import { LivePill } from '../components/bits';
 import { Layout } from '../components/Layout';
 import { announce } from '../lib/announcer';
 import { formText, KIND, phoneDigits } from '../lib/format';
+import { useWakeLock } from '../lib/phone';
 import { navigate } from '../lib/router';
 
 /**
@@ -16,6 +17,8 @@ export function Kiosk({ stationId }: { stationId: string }) {
   const [channel, setChannel] = useState<'qr' | 'push'>('qr');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Un celular junto a la máquina hace de kiosco: que no se apague la pantalla.
+  useWakeLock();
 
   useEffect(() => {
     let wasOnline: boolean | null = null;

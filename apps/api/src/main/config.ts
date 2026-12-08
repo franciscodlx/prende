@@ -23,6 +23,7 @@ const schema = z
     // 0 desactiva la conciliación periódica (sigue disponible «Conciliar ahora»).
     RECONCILE_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(20),
     RECONCILE_GRACE_SECONDS: z.coerce.number().int().min(0).default(600),
+    PHOTO_RETENTION_HOURS: z.coerce.number().int().min(1).max(720).default(24),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     LOG_PRETTY: boolish.default(false),
     WEB_DIST: z.string().optional(),
@@ -71,6 +72,7 @@ export interface AppConfig {
   maxPurchasesPerMinute: number;
   reconcileIntervalSeconds: number;
   reconcileGraceSeconds: number;
+  photoRetentionHours: number;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
   logPretty: boolean;
   webDist?: string;
@@ -108,6 +110,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     maxPurchasesPerMinute: e.MAX_PURCHASES_PER_MINUTE,
     reconcileIntervalSeconds: e.RECONCILE_INTERVAL_SECONDS,
     reconcileGraceSeconds: e.RECONCILE_GRACE_SECONDS,
+    photoRetentionHours: e.PHOTO_RETENTION_HOURS,
     logLevel: e.LOG_LEVEL,
     logPretty: e.LOG_PRETTY,
     ...(e.WEB_DIST ? { webDist: resolve(e.WEB_DIST) } : {}),

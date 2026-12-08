@@ -5,6 +5,22 @@ import type { Money } from '../domain/money.js';
 import type { PaymentChannel, Purchase } from '../domain/purchase.js';
 import type { Station } from '../domain/station.js';
 
+// ── Retratos de la cabina ────────────────────────────────────────────────────
+
+export interface StoredPhoto {
+  bytes: Uint8Array;
+  createdAt: Date;
+}
+
+/** Una tira por activación; volver a subirla la reemplaza (reintentos de la cabina). */
+export interface PhotoStore {
+  put(activationId: string, bytes: Uint8Array, createdAt: Date): void;
+  get(activationId: string): StoredPhoto | null;
+  has(activationId: string): boolean;
+  /** Borra las fotos anteriores a la fecha; devuelve cuántas. */
+  deleteOlderThan(cutoff: Date): number;
+}
+
 // ── Catálogo ─────────────────────────────────────────────────────────────────
 
 export interface StationCatalog {
