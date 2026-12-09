@@ -301,6 +301,22 @@ export class SqliteActivationRepository implements ActivationRepository {
     return rows.flatMap((row) => toActivation(row) ?? []);
   }
 
+  listStuck(before: Date, limit: number): { activation: Activation; since: Date }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT a.snapshot, MIN(c.created_at) AS since FROM activations a
+         JOIN device_commands c ON c.activation_id = a.id AND c.status = 'PENDING' AND c.action = 'activate'
+         WHERE a.status = 'QUEUED'
+         GROUP BY a.id HAVING MIN(c.created_at) < ?
+         ORDER BY since LIMIT ?`,
+      )
+      .all(before.toISOString(), limit) as (SnapshotRow & { since: string })[];
+    return rows.flatMap((row) => {
+      const activation = toActivation(row);
+      return activation ? [{ activation, since: new Date(row.since) }] : [];
+    });
+  }
+
   listOpen(stationId: string): Activation[] {
     const rows = this.db
       .prepare(
@@ -376,6 +392,23 @@ export class SqliteCommandOutbox implements CommandOutbox {
       )
       .all(stationId) as CommandRow[];
     return rows.map(toCommand);
+  }
+
+  oldestPendingFor(activationId: string): Date | null {
+    const row = this.db
+      .prepare(
+        `SELECT MIN(created_at) AS since FROM device_commands WHERE activation_id = ? AND status = 'PENDING'`,
+      )
+      .get(activationId) as { since: string | null };
+    return row.since ? new Date(row.since) : null;
+  }
+
+  cancelPendingFor(activationId: string): number {
+    return this.db
+      .prepare(
+        `UPDATE device_commands SET status = 'CANCELLED' WHERE activation_id = ? AND status = 'PENDING'`,
+      )
+      .run(activationId).changes;
   }
 
   markAcked(id: string, at: Date): void {

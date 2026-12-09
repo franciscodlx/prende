@@ -19,6 +19,8 @@ const schema = z
     STATIONS_FILE: z.string().optional(),
     PAYMENT_EXPIRATION_SECONDS: z.coerce.number().int().min(360).default(600),
     REQUIRE_ONLINE_DEVICE: boolish.default(true),
+    // Una orden sin confirmar por más de esto aparece en «Requieren atención» (ADR 0016).
+    STUCK_AFTER_SECONDS: z.coerce.number().int().min(10).default(60),
     MAX_PURCHASES_PER_MINUTE: z.coerce.number().int().min(1).default(12),
     // Anti-abuso (iteración 8, ADR 0013).
     MAX_PURCHASES_PER_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
@@ -74,6 +76,7 @@ export interface AppConfig {
   stationsFile?: string;
   paymentExpirationSeconds: number;
   requireOnlineDevice: boolean;
+  stuckAfterSeconds: number;
   maxPurchasesPerMinute: number;
   maxPurchasesPerClientPerMinute: number;
   maxPushPerPhone: number;
@@ -117,6 +120,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(e.STATIONS_FILE ? { stationsFile: resolve(e.STATIONS_FILE) } : {}),
     paymentExpirationSeconds: e.PAYMENT_EXPIRATION_SECONDS,
     requireOnlineDevice: e.REQUIRE_ONLINE_DEVICE,
+    stuckAfterSeconds: e.STUCK_AFTER_SECONDS,
     maxPurchasesPerMinute: e.MAX_PURCHASES_PER_MINUTE,
     maxPurchasesPerClientPerMinute: e.MAX_PURCHASES_PER_CLIENT_PER_MINUTE,
     maxPushPerPhone: e.MAX_PUSH_PER_PHONE,

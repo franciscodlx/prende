@@ -56,6 +56,8 @@ export class DeviceProtocol {
       const command = outbox.findById(commandId);
       if (command?.stationId !== stationId) throw new NotFoundError('Orden');
       if (command.status === 'ACKED') return true;
+      // Cancelada por el operador (ADR 0016): la persona ya fue atendida; no se enciende nada.
+      if (command.status === 'CANCELLED') return true;
       const now = clock.now();
       outbox.markAcked(command.id, now);
       const activation = activations.findById(command.activationId);

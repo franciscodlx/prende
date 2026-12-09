@@ -60,8 +60,10 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
   // En fila, el lugar cambia por compras de OTRAS personas (que no llegan por este stream): se
   // consulta cada 15 s mientras se espera.
   const waiting = p?.activation?.status === 'WAITING';
+  // En cola, «la máquina no responde» llega por el paso del tiempo (ADR 0016): también se consulta.
+  const polling = waiting || p?.activation?.status === 'QUEUED';
   useEffect(() => {
-    if (!waiting) return;
+    if (!polling) return;
     const t = setInterval(() => {
       void api
         .purchase(id)
@@ -71,7 +73,7 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
     return () => {
       clearInterval(t);
     };
-  }, [waiting, id]);
+  }, [polling, id]);
 
   // ¡Te toca! Salir de la fila se dice, se oye y se siente (vibración), por si la persona se alejó.
   const [turn, setTurn] = useState(false);
@@ -222,6 +224,13 @@ export function Receipt({ id, info }: { id: string; info: ServerInfo | null }) {
               <strong>{a.remaining}</strong> de {a.grantText}.
             </p>
           </div>
+        )}
+
+        {a?.status === 'QUEUED' && a.stuck && (
+          <p className="line-notice">
+            La máquina no ha respondido. Ya le avisamos al encargado: tu pago está registrado y no se pierde.
+            Muestra la referencia {p.numRef}.
+          </p>
         )}
 
         {a?.status === 'WAITING' && a.line && (

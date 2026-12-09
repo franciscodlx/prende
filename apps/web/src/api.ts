@@ -79,6 +79,8 @@ export interface ActivationView {
   resolution: { note: string; at: string } | null;
   /** En fila: lugar (1 = la siguiente) y hora estimada en que enciende. */
   line: { position: number; startsAt: string } | null;
+  /** La máquina no ha confirmado la orden en el tiempo esperado. */
+  stuck: boolean;
 }
 
 /** Rayos X de una compra (ADR 0014). */
@@ -108,6 +110,9 @@ export interface TraceView {
 }
 
 export interface AttentionItem {
+  /** failed: la máquina reportó falla · stuck: no ha confirmado la orden (ADR 0016). */
+  reason: 'failed' | 'stuck';
+  waitingSince: string | null;
   activationId: string;
   purchaseId: string;
   stationId: string;
@@ -267,6 +272,8 @@ export const api = {
     }),
   attention: () => request<{ items: AttentionItem[] }>('/api/admin/attention', { admin: true }),
   trace: (ref: string) => request<TraceView>(`/api/admin/trace/${enc(ref)}`, { admin: true }),
+  giveUpActivation: (id: string) =>
+    request<undefined>(`/api/admin/activations/${enc(id)}/give-up`, { method: 'POST', admin: true }),
   retryActivation: (id: string) =>
     request<undefined>(`/api/admin/activations/${enc(id)}/retry`, { method: 'POST', admin: true }),
   resolveActivation: (id: string, note: string) =>

@@ -121,6 +121,15 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - Web: `lib/test-charge.ts#diagnose` (pura, con pruebas) decide la causa a partir del recibo, los rayos
   X y los rechazos desde el cobro. Pantalla `/operador/prueba`. ADR 0015.
 
+## Nada se queda atorado (iteración 11)
+
+- `listStuck`: activaciones `QUEUED` con una orden `activate` `PENDING` más vieja que
+  `STUCK_AFTER_SECONDS`. Aparecen primero en `GET /api/admin/attention` (`reason: 'stuck'`) y el recibo
+  recibe `activation.stuck`.
+- `POST /api/admin/activations/:id/give-up`: `Activation.giveUp` (solo desde `QUEUED`) +
+  `outbox.cancelPendingFor` (orden `CANCELLED`, que `pendingFor` ya no entrega y cuyo ack tardío no
+  enciende nada) + `line.advance`. ADR 0016.
+
 ## Despliegue
 
 ```

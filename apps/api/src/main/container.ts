@@ -190,6 +190,10 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       clock,
       (id) => photos.hasPhoto(id),
       line,
+      (a) => {
+        const since = outbox.oldestPendingFor(a.id);
+        return since !== null && clock.now().getTime() - since.getTime() > config.stuckAfterSeconds * 1000;
+      },
     ),
     listActivations: new ListActivations(activations, clock),
     handleNotification,
@@ -232,6 +236,8 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
       publisher: bus,
       clock,
       line,
+      outbox,
+      stuckAfterSeconds: config.stuckAfterSeconds,
     }),
     sales: new SalesReport(catalog, purchases, activations),
     presence,

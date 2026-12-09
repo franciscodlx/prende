@@ -66,6 +66,11 @@ export interface ActivationRepository {
   listNeedingAttention(limit: number): Activation[];
   /** En fila, esperando o en marcha en una estación, en orden de llegada (iteración 7). */
   listOpen(stationId: string): Activation[];
+  /**
+   * Atoradas (iteración 11): en cola con una orden de encender sin confirmar desde antes de `before`.
+   * Devuelve la activación y desde cuándo espera esa orden.
+   */
+  listStuck(before: Date, limit: number): { activation: Activation; since: Date }[];
 }
 
 /** Bandeja de salida hacia las máquinas (ADR 0003). */
@@ -74,6 +79,10 @@ export interface CommandOutbox {
   findById(id: string): DeviceCommand | null;
   pendingFor(stationId: string): DeviceCommand[];
   markAcked(id: string, at: Date): void;
+  /** Cancela las órdenes pendientes de una activación. Devuelve cuántas. */
+  cancelPendingFor(activationId: string): number;
+  /** Desde cuándo espera la orden pendiente más vieja de una activación (null si no hay). */
+  oldestPendingFor(activationId: string): Date | null;
 }
 
 /** Libro de cargos aplicados. La clave primaria es el transactionId de Pey. */

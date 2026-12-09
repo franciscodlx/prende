@@ -204,6 +204,20 @@ export class Activation {
       : [{ type: 'ActivationFailed', ...this.base(now), reason: detail ?? 'sin detalle' }];
   }
 
+  /**
+   * La máquina nunca confirmó la orden (se desconectó tras el pago). El operador la da por fallida para
+   * atenderla; quien llama cancela la orden pendiente para que no se ejecute al reconectar (ADR 0016).
+   */
+  giveUp(now: Date): DomainEvent[] {
+    if (this.s.mode !== 'push' || this.s.status !== 'QUEUED') {
+      throw new DomainError(
+        'INVALID_TRANSITION',
+        'Solo se da por fallida una orden que la máquina no confirmó',
+      );
+    }
+    return this.finish('failed', now, 'la máquina no confirmó la orden a tiempo');
+  }
+
   get attempts(): number {
     return this.s.attempts ?? 1;
   }

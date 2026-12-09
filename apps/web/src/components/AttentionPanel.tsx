@@ -4,6 +4,7 @@ import { api, ApiError, type AttentionItem } from '../api';
 import { useAdminSession } from '../lib/admin-session';
 import { announce } from '../lib/announcer';
 import { formatTime, KIND } from '../lib/format';
+import { useOperatorAlerts } from '../lib/operator-alerts';
 
 const SUGGESTIONS = ['Devolví el dinero en efectivo', 'Se lo entregué a mano', 'Le di otro turno sin costo'];
 
@@ -29,6 +30,14 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
   }, [reject]);
 
   useEffect(load, [load, refreshKey]);
+  // Una orden se vuelve «atorada» con el paso del tiempo, sin ningún evento: se consulta cada 15 s.
+  useEffect(() => {
+    const id = setInterval(load, 15_000);
+    return () => {
+      clearInterval(id);
+    };
+  }, [load]);
+  const alerts = useOperatorAlerts(items?.length ?? null);
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setError(null);
@@ -51,6 +60,7 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
           <span aria-hidden="true">✓ </span>Nada pendiente
         </h2>
         <p className="muted">Todas las personas que pagaron recibieron lo suyo o ya fueron atendidas.</p>
+        {alerts}
       </section>
     );
   }
@@ -61,6 +71,7 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
         Requieren atención <span className="count">({items.length})</span>
       </h2>
       <p className="muted">Pagaron y la máquina no cumplió. Reintenta o atiende a la persona y deja nota.</p>
+      {alerts}
       {error && (
         <p className="error-banner" role="alert">
           {error}
@@ -74,6 +85,13 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
               {it.stationName} · {it.grantText} · pagó {it.paidText}
             </h3>
             <p>
+              {it.reason === 'stuck' && (
+                <strong>
+                  La máquina no ha confirmado la orden
+                  {it.waitingSince ? ` desde las ${formatTime(it.waitingSince)}` : ''}
+                  {it.stationOnline ? '. ' : ' y está desconectada. '}
+                </strong>
+              )}
               {it.detail ? `Motivo: ${it.detail}. ` : ''}
               {it.failedAt ? `Falló a las ${formatTime(it.failedAt)}. ` : ''}
               Referencia {it.numRef}. {it.attempts > 1 ? `Intentos: ${it.attempts}.` : ''}{' '}
@@ -81,7 +99,27 @@ export function AttentionPanel({ refreshKey }: { refreshKey: number }) {
                 Rayos X<span className="visually-hidden"> de la referencia {it.numRef}</span>
               </Link>
             </p>
-            {resolving === it.activationId ? (
+            {it.reason === 'stuck' ? (
+              <div className="row">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() =>
+                    void act(
+                      () => api.giveUpActivation(it.activationId),
+                      `Orden cancelada en ${it.stationName}: ya puedes reintentar o atender a la persona.`,
+                    )
+                  }
+                >
+                  Dar por fallida y cancelar la orden
+                  <span className="visually-hidden"> {it.stationName}</span>
+                </button>
+                <p className="hint">
+                  Si la máquina vuelve después, ya no la ejecuta. Luego podrás reintentar (orden nueva) o
+                  atender a la persona.
+                </p>
+              </div>
+            ) : resolving === it.activationId ? (
               <ResolveForm
                 item={it}
                 onCancel={() => {

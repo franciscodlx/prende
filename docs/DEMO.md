@@ -88,6 +88,10 @@ el recibo dice «Algo falló». En `/operador` aparece en **Requieren atención*
 → se enciende sin cobrar otra vez y el recibo pasa a «¡Listo!». O **Marcar como atendida** → «Devolví el
 dinero en efectivo», y el recibo de la persona dice «Te atendimos».
 
+**2:48 · Nada se queda atorado.** Compra en el Huawei y, antes de pagar, apaga el wifi del Motorola. Paga:
+en un minuto el recibo dice «La máquina no ha respondido» y `/operador` suena y pone la orden arriba de
+«Requieren atención». **Dar por fallida** la cancela; al volver el wifi, la máquina ya no la ejecuta.
+
 **2:50 · Falla segura.** Apaga el wifi del Motorola. En el kiosco aparece «Máquina desconectada: no se
 puede cobrar ahora», así que Prende no cobra lo que no puede cumplir. Enciende el wifi y la máquina se
 reconecta sola.

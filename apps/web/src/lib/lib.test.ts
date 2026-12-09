@@ -85,6 +85,7 @@ describe('formato', () => {
       attempts: 1,
       resolution: null,
       line: null,
+      stuck: false,
     },
   };
 

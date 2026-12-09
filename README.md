@@ -179,6 +179,16 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
     Los avisos con firma inválida ahora quedan en el diagnóstico. ADR 0015.
 
+11. ✅ **Nada se queda atorado** — si la máquina se cae justo después del pago, la orden queda sin
+    confirmar:
+    - tras 60 s aparece **primero** en «Requieren atención», y el recibo de la persona lo dice;
+    - **Dar por fallida** cancela la orden: si la máquina vuelve, ya no la ejecuta. Así no se entrega
+      dos veces lo que el operador ya devolvió. Luego se reintenta (orden nueva) o se atiende con nota;
+    - **avisos al operador**: suena, se anuncia, la pestaña muestra la cuenta y, con permiso, llega un
+      aviso del sistema.
+
+    ADR 0016.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

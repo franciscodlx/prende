@@ -48,6 +48,8 @@ export default defineConfig({
       // Todas las pruebas compran desde localhost y con el mismo celular: topes holgados (los prueba la API).
       MAX_PURCHASES_PER_CLIENT_PER_MINUTE: '500',
       MAX_PUSH_PER_PHONE: '500',
+      // Órdenes atoradas (ADR 0016): el mínimo, para no esperar un minuto en la prueba.
+      STUCK_AFTER_SECONDS: '10',
       // Las pruebas disparan la conciliación a mano (botón «Conciliar ahora»).
       RECONCILE_INTERVAL_SECONDS: '0',
     },

@@ -21,7 +21,8 @@ export interface DeviceCommand {
   activationId: string;
   action: CommandAction;
   payload: CommandPayload;
-  status: 'PENDING' | 'ACKED';
+  /** CANCELLED: el operador dio la activación por fallida; la máquina ya no la recibe (ADR 0016). */
+  status: 'PENDING' | 'ACKED' | 'CANCELLED';
   createdAt: Date;
   ackedAt: Date | null;
 }

@@ -77,6 +77,8 @@ export interface ActivationView {
   resolution: { note: string; at: string } | null;
   /** En fila: lugar y hora estimada en que enciende. */
   line: LineSpot | null;
+  /** La máquina no ha confirmado la orden en el tiempo esperado (ADR 0016). */
+  stuck: boolean;
 }
 
 export function toActivationView(
@@ -84,6 +86,7 @@ export function toActivationView(
   now: Date,
   includeCode: boolean,
   line: LineSpot | null = null,
+  stuck = false,
 ): ActivationView {
   const s = a.toSnapshot();
   return {
@@ -104,6 +107,7 @@ export function toActivationView(
     attempts: a.attempts,
     resolution: s.resolution ?? null,
     line,
+    stuck,
   };
 }
 
@@ -137,6 +141,7 @@ export class GetPurchaseView {
     private readonly clock: Clock,
     private readonly hasPhoto: (activationId: string) => boolean = () => false,
     private readonly line?: Pick<StationLine, 'spot'>,
+    private readonly isStuck: (activation: Activation) => boolean = () => false,
   ) {}
 
   execute(id: string): PurchaseView {
@@ -170,7 +175,13 @@ export class GetPurchaseView {
       paidAt: s.paidAt,
       extendsActivationId: s.extendsActivationId,
       activation: activation
-        ? toActivationView(activation, now, true, this.line?.spot(activation) ?? null)
+        ? toActivationView(
+            activation,
+            now,
+            true,
+            this.line?.spot(activation) ?? null,
+            activation.status === 'QUEUED' && this.isStuck(activation),
+          )
         : null,
       photoUrl:
         activation?.purchaseId === id && this.hasPhoto(activation.id) ? `/api/purchases/${id}/photo` : null,

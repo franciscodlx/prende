@@ -28,6 +28,21 @@ export async function freshWasher(request: APIRequestContext, label: string): Pr
   return ((await res.json()) as { id: string }).id;
 }
 
+/** Impresora propia de una prueba: sus órdenes pendientes no le llegan a otras pruebas. */
+export async function freshPrinter(request: APIRequestContext, label: string): Promise<string> {
+  const res = await request.post('/api/admin/stations', {
+    headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
+    data: {
+      name: `${label} ${Math.random().toString(36).slice(2, 8)}`.slice(0, 40),
+      kind: 'print',
+      place: 'Pruebas',
+      offers: [{ label: '1 hoja', price: 1, quantity: 1 }],
+    },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return ((await res.json()) as { id: string }).id;
+}
+
 /** Abre la pantalla de la máquina en otra pestaña y espera a que se conecte. */
 export async function openMachine(context: BrowserContext, stationId: string): Promise<Page> {
   const page = await context.newPage();

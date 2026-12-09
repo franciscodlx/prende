@@ -326,6 +326,12 @@ export function createHttpApp(deps: HttpDeps): Express {
     res.status(204).end();
   });
 
+  app.post('/api/admin/activations/:id/give-up', admin, (req, res) => {
+    deps.attention.giveUp(String(req.params['id']));
+    deps.logger.warn({ activationId: req.params['id'] }, 'orden sin confirmar dada por fallida');
+    res.status(204).end();
+  });
+
   app.post('/api/admin/activations/:id/resolve', admin, (req, res) => {
     const id = String(req.params['id']);
     deps.attention.resolve(id, resolveBody.parse(req.body).note);
