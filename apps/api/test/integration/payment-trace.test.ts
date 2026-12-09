@@ -35,7 +35,8 @@ describe('Rayos X de una compra (iteración 9)', () => {
     const res = await trace(purchase.numRef);
     expect(res.status).toBe(200);
     expect(res.body.purchase).toMatchObject({ id: purchase.id, stationName: 'Imprime al pagar' });
-    expect(res.body.summary).toEqual({ deliveries: 3, blocked: 2, commands: 1, starts: 1 });
+    expect(res.body.summary).toMatchObject({ deliveries: 3, blocked: 2, commands: 1, starts: 1 });
+    expect(res.body.summary.bankToServerMs).toBeGreaterThanOrEqual(0);
     const lines = res.body.lines as Line[];
     expect(lines.map((l) => l.title)).toEqual([
       'Cobro CoDi generado',
@@ -70,5 +71,28 @@ describe('Rayos X de una compra (iteración 9)', () => {
   it('es solo del operador; una referencia desconocida da 404', async () => {
     expect((await request(ctx.app).get('/api/admin/trace/123')).status).toBe(401);
     expect((await trace('9999999')).status).toBe(404);
+  });
+});
+
+describe('Avisos con firma inválida (iteración 10)', () => {
+  it('se rechazan con 401 y quedan en el diagnóstico para la prueba de $1', async () => {
+    const ctx = boot();
+    const res = await request(ctx.app)
+      .post('/webhooks/pey')
+      .set({
+        'content-type': 'application/json',
+        'webhook-id': 'msg_falso',
+        'webhook-timestamp': String(Math.floor(Date.now() / 1000)),
+        'webhook-signature': 'v1,Zmlyb2EgZmFsc2E=',
+      })
+      .send('{"type":"codi.qr.payment_received"}');
+    expect(res.status).toBe(401);
+    const diag = await request(ctx.app).get('/api/ops/payments').set('Authorization', `Bearer ${ADMIN}`);
+    expect(diag.body.rejected).toHaveLength(1);
+    expect(diag.body.rejected[0].reason).toMatch(/ninguna firma coincide/);
+    const pre = await request(ctx.app).get('/api/admin/preflight').set('Authorization', `Bearer ${ADMIN}`);
+    expect(pre.body).toMatchObject({ mode: 'simulator', ready: false });
+    expect(pre.body.checks.find((c: { id: string }) => c.id === 'signatures').status).toBe('bad');
+    ctx.close();
   });
 });

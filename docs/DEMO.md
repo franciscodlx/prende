@@ -94,12 +94,27 @@ reconecta sola.
 
 ## 4. La prueba de $1 con Pey (antes de la demo)
 
-Hazla con el servidor en `live` ([DESPLIEGUE.md](DESPLIEGUE.md), pasos 4 a 6) y la cabina conectada:
+Hazla con el servidor en `live` ([DESPLIEGUE.md](DESPLIEGUE.md), pasos 4 a 6). Todo está en una pantalla:
+**`/operador/prueba`** (también en «Notificaciones del banco» → «Hacer la prueba de $1 guiada»).
 
-1. `pnpm smoke:live` en verde (webhook alcanzable, SSE sin buffer, «1/4 en línea» con la cabina abierta).
-2. Compra una tira de $1 y paga desde tu app bancaria.
-3. Comprueba la cadena completa:
-   - el recibo dice «¡Listo!» y muestra las fotos;
-   - el operador muestra «✓ aplicado»;
-   - Webhook Logs de Pey muestra `200 {"outcome":"applied"}`.
-4. Si el banco cobró y nada se movió, pulsa **Conciliar ahora** en el operador (también corre cada 20 s).
+1. **Antes de cobrar.** La pantalla revisa la configuración sin mostrar ningún secreto:
+   - el modo;
+   - la API key, con una consulta sin cargo a Pey;
+   - el secreto `whsec_` y la dirección pública;
+   - la confirmación con Pey;
+   - los avisos rechazados en la última hora;
+   - las máquinas conectadas.
+
+   Si algo sale ✗, dice qué corregir. Copia de ahí la URL exacta del webhook para portal.pey.mx.
+
+2. **Cobro de prueba.** Elige la máquina (por defecto la opción más barata de una que pueda cumplir; el
+   acceso por sesión no necesita máquina) y genera el cobro. Págalo desde tu app bancaria.
+3. **El aviso.** Cuando llega, la pantalla dice **«Todo funciona»** y cuánto tardó el aviso del banco.
+   Pulsa «Ver los rayos X de este pago» para ver la cadena completa.
+4. **Si no pasa nada**, pulsa **«Ya pagué y no pasa nada»**: Prende le pregunta a Pey (conciliación)
+   y dice la causa:
+   - Pey sí cobró pero el aviso nunca llegó → revisa la URL del webhook;
+   - llegaron avisos con firma inválida → el secreto no coincide, o el reloj del servidor está desfasado;
+   - Pey todavía no ve el pago → revisa tu app.
+
+`pnpm smoke:live` sigue sirviendo para revisar el túnel, el SSE y el canal de máquinas.

@@ -7,6 +7,7 @@ import { PhotoBooth } from '../application/use-cases/photos.js';
 import { SalesReport } from '../application/use-cases/sales.js';
 import { HandlePaymentNotification } from '../application/use-cases/handle-payment-notification.js';
 import { PaymentApplier } from '../application/use-cases/payment-applier.js';
+import { RunPreflight } from '../application/use-cases/preflight.js';
 import { GetPaymentTrace } from '../application/use-cases/payment-trace.js';
 import { GetPaymentDiagnostics } from '../application/use-cases/payment-diagnostics.js';
 import { StationLine } from '../application/use-cases/station-line.js';
@@ -195,6 +196,21 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     reconcile: runReconcile,
     diagnostics,
     paymentTrace: new GetPaymentTrace({ purchases, catalog, trace }),
+    preflight: new RunPreflight({
+      // Solo la forma de los secretos, nunca su valor.
+      config: {
+        mode: config.peyMode,
+        hasApiKey: config.peyApiKey.length > 0,
+        webhookSecretLooksValid: config.peyWebhookSecret.startsWith('whsec_'),
+        publicBaseUrl: config.publicBaseUrl,
+        confirmTransactions: config.confirmTransactions,
+      },
+      gateway,
+      catalog,
+      presence,
+      diagnostics,
+      clock,
+    }),
     device: new DeviceProtocol({
       catalog,
       auth: deviceAuth,

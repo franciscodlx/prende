@@ -1134,3 +1134,56 @@ main > * {
   flex: 1 1 12rem;
   margin: 0;
 }
+
+/* Prueba de $1 guiada (ADR 0015). El estado también va en texto (visually-hidden), no solo en color. */
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.checks .dot {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+.checks .ok .dot {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+.checks .warn .dot {
+  border-color: var(--color-accent);
+  border-width: 3px;
+}
+.checks .bad .dot {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.test-result {
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  border: 2px solid var(--color-border);
+  border-inline-start-width: 0.5rem;
+  margin-block: 1rem;
+}
+.test-result.good {
+  border-color: var(--color-brand);
+}
+.test-result.bad {
+  border-color: var(--color-danger);
+}
+code {
+  overflow-wrap: anywhere;
+}

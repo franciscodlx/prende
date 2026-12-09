@@ -111,6 +111,16 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
 - `GetPaymentTrace` lo convierte en líneas con título, detalle, tono y barrera.
   `GET /api/admin/trace/:idOReferencia`; pantalla `/operador/rayos-x/:ref`. ADR 0014.
 
+## Prueba de $1 guiada (iteración 10)
+
+- `RunPreflight` (`GET /api/admin/preflight`) recibe de `main/` solo la **forma** de la configuración
+  (si hay API key, si el secreto empieza con `whsec_`, la URL pública). Comprueba la API key con
+  `getTransaction` de un id inexistente: un 404 significa que Pey la aceptó; 401/403, que la rechazó.
+- La ruta del webhook registra los `InvalidSignatureError` en `GetPaymentDiagnostics.recordRejected`
+  (en memoria, últimos 20).
+- Web: `lib/test-charge.ts#diagnose` (pura, con pruebas) decide la causa a partir del recibo, los rayos
+  X y los rechazos desde el cobro. Pantalla `/operador/prueba`. ADR 0015.
+
 ## Despliegue
 
 ```

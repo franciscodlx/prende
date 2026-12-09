@@ -91,7 +91,13 @@ export interface TraceView {
     amountText: string;
     status: string;
   };
-  summary: { deliveries: number; blocked: number; commands: number; starts: number };
+  summary: {
+    deliveries: number;
+    blocked: number;
+    commands: number;
+    starts: number;
+    bankToServerMs: number | null;
+  };
   lines: {
     at: string;
     title: string;
@@ -147,6 +153,16 @@ export interface PaymentDiagnostics {
   mode: 'simulator' | 'live';
   deliveries: { deliveryId: string; eventType: string; outcome: string; receivedAt: string }[];
   lastReconcile: { at: string; checked: number; applied: number; failed: number } | null;
+  /** Avisos que llegaron con firma inválida (los más recientes primero). */
+  rejected: { at: string; reason: string }[];
+}
+
+/** Revisión previa a la prueba de $1 (ADR 0015): nunca trae valores de secretos. */
+export interface PreflightReport {
+  mode: 'live' | 'simulator';
+  webhookUrl: string;
+  ready: boolean;
+  checks: { id: string; label: string; status: 'ok' | 'warn' | 'bad' | 'info'; detail: string }[];
 }
 
 /** Orden tal como llega a la máquina por el stream. */
@@ -263,6 +279,7 @@ export const api = {
     request<SalesReportView>(`/api/admin/sales?from=${enc(from)}&to=${enc(to)}`, { admin: true }),
   operatorStreamUrl: () => `/api/admin/stream?token=${enc(session.token() ?? '')}`,
   paymentDiagnostics: () => request<PaymentDiagnostics>('/api/ops/payments', { admin: true }),
+  preflight: () => request<PreflightReport>('/api/admin/preflight', { admin: true }),
   reconcile: () =>
     request<{ checked: number; applied: number; failed: number }>('/api/ops/reconcile', {
       method: 'POST',

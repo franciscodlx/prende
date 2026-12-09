@@ -41,6 +41,11 @@ export interface TraceView {
     commands: number;
     /** Veces que la máquina confirmó haber encendido. */
     starts: number;
+    /**
+     * Del pago en el banco (paidAt que reporta Pey) a que el aviso llegó a Prende. Aproximado: son dos
+     * relojes distintos. null si no hubo aviso aceptado.
+     */
+    bankToServerMs: number | null;
   };
   lines: TraceLine[];
 }
@@ -83,10 +88,18 @@ export class GetPaymentTrace {
         blocked: lines.filter((l) => l.tone === 'blocked').length,
         commands: count('CommandIssued'),
         starts: count('ActivationStarted'),
+        bankToServerMs: latency(purchase, entries),
       },
       lines,
     };
   }
+}
+
+function latency(p: Purchase, entries: TraceEntry[]): number | null {
+  const paidAt = p.toSnapshot().paidAt;
+  const received = entries.find((e) => e.step === 'webhook_received');
+  if (!paidAt || !received) return null;
+  return Math.max(0, received.at.getTime() - Date.parse(paidAt));
 }
 
 function header(p: Purchase, stationName = p.stationId): TraceView['purchase'] {

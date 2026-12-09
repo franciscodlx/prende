@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type PaymentDiagnostics } from '../api';
 import { announce } from '../lib/announcer';
+import { Link } from './Layout';
 import { formatTime } from '../lib/format';
 
 const OUTCOME_LABEL: Record<string, string> = {
@@ -61,6 +62,10 @@ export function PaymentHealth({ refreshKey }: { refreshKey: number }) {
         <h2 id="health-title">Notificaciones del banco</h2>
         {data && <span className="badge">{data.mode === 'live' ? 'Pey en vivo' : 'Simulador'}</span>}
       </div>
+      <p>
+        <Link to="/operador/prueba">Hacer la prueba de $1 guiada</Link>: revisa la configuración, cobra $1 y
+        te dice qué falla si el aviso no llega.
+      </p>
       {data === null ? (
         <p className="muted">Cargando…</p>
       ) : data.deliveries.length === 0 ? (

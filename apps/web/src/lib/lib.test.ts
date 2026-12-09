@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MachineCommand, PurchaseView } from '../api';
+import type { MachineCommand, PurchaseView, TraceView } from '../api';
 import {
   clock,
   formatTime,
@@ -11,11 +11,13 @@ import {
 } from './format';
 import { decide, type Seen, workDurationMs } from './machine';
 import { matchRoute } from './router';
+import { diagnose } from './test-charge';
 
 describe('router', () => {
   it('rayos X por referencia o por id de compra', () => {
     expect(matchRoute('/operador/rayos-x/1234567')).toEqual({ name: 'xray', ref: '1234567' });
     expect(matchRoute('/operador/rayos-x/../x')).toEqual({ name: 'notFound' });
+    expect(matchRoute('/operador/prueba')).toEqual({ name: 'testCharge' });
   });
 
   it.each([
@@ -254,5 +256,67 @@ describe('operación', () => {
     expect(Date.parse(to) - Date.parse(from)).toBe(86_400_000);
     expect(new Date(from).getHours()).toBe(0);
     expect(todayLocal(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('prueba de $1: diagnóstico', () => {
+  const purchase = (over: Partial<PurchaseView> = {}): PurchaseView =>
+    ({ status: 'PAID', channel: 'CODI_QR', ...over }) as PurchaseView;
+  const trace = (titles: string[]) => ({ lines: titles.map((title) => ({ title })) }) as unknown as TraceView;
+  const base = { since: '2026-12-08T18:00:00Z', webhookUrl: 'https://prende.test/webhooks/pey' };
+
+  it('aviso por webhook: todo funciona', () => {
+    expect(
+      diagnose({ ...base, purchase: purchase(), trace: trace(['Llegó el aviso del banco']), rejected: [] })
+        .tone,
+    ).toBe('ok');
+  });
+
+  it('pagado solo por conciliación: el webhook no llegó (y dice la URL exacta)', () => {
+    const d = diagnose({
+      ...base,
+      purchase: purchase(),
+      trace: trace(['Conciliación: Prende preguntó a Pey']),
+      rejected: [],
+    });
+    expect(d.title).toBe('Pey recibió tu pago, pero su aviso no llegó');
+    expect(d.detail).toContain('https://prende.test/webhooks/pey');
+  });
+
+  it('conciliación + firmas rechazadas desde el cobro: el secreto no coincide (o el reloj)', () => {
+    const t = trace(['Conciliación: Prende preguntó a Pey']);
+    const secret = diagnose({
+      ...base,
+      purchase: purchase(),
+      trace: t,
+      rejected: [{ at: '2026-12-08T18:01:00Z', reason: 'ninguna firma coincide' }],
+    });
+    expect(secret.detail).toMatch(/PEY_WEBHOOK_SECRET no coincide/);
+    const clockSkew = diagnose({
+      ...base,
+      purchase: purchase(),
+      trace: t,
+      rejected: [{ at: '2026-12-08T18:01:00Z', reason: 'mensaje fuera de la ventana de tiempo' }],
+    });
+    expect(clockSkew.detail).toMatch(/reloj/);
+    // Un rechazo de ANTES del cobro no es de esta prueba.
+    const old = diagnose({
+      ...base,
+      purchase: purchase(),
+      trace: t,
+      rejected: [{ at: '2026-12-08T17:00:00Z', reason: 'ninguna firma coincide' }],
+    });
+    expect(old.title).toBe('Pey recibió tu pago, pero su aviso no llegó');
+  });
+
+  it('sin pago todavía: pide revisar la app, según el canal', () => {
+    const d = diagnose({
+      ...base,
+      purchase: purchase({ status: 'AWAITING_PAYMENT', channel: 'CODI_PUSH' }),
+      trace: trace([]),
+      rejected: [],
+    });
+    expect(d.tone).toBe('wait');
+    expect(d.detail).toMatch(/aceptado la solicitud/);
   });
 });

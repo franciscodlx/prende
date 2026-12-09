@@ -169,6 +169,16 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
    confirmación con Pey, el pago aplicado una vez, la orden a la máquina y lo que respondió. Cada paso
    dice qué barrera contra «cumplir dos veces» actuó. `pnpm demo` imprime el enlace. ADR 0014.
 
+10. ✅ **Prueba de $1 guiada** (`/operador/prueba`) — «prueba las notificaciones del banco antes de la
+    demo» en una pantalla:
+    - revisa la configuración sin mostrar secretos (incluida la API key, con una consulta sin cargo a
+      Pey);
+    - cobra $1 y cronometra el aviso del banco;
+    - si el aviso no llega, pregunta a Pey y dice la causa: URL del webhook, secreto `whsec_` que no
+      coincide, reloj desfasado o pago aún no hecho.
+
+    Los avisos con firma inválida ahora quedan en el diagnóstico. ADR 0015.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

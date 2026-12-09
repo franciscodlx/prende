@@ -10,6 +10,7 @@ import { Operator } from './pages/Operator';
 import { Poster } from './pages/Poster';
 import { Receipt } from './pages/Receipt';
 import { StationEditor } from './pages/StationEditor';
+import { TestCharge } from './pages/TestCharge';
 import { XRay } from './pages/XRay';
 
 export function App() {
@@ -41,6 +42,8 @@ function screen(route: Route, info: ServerInfo | null) {
       return <Machine key={route.stationId} stationId={route.stationId} />;
     case 'stationEditor':
       return <StationEditor key={route.stationId ?? 'nueva'} stationId={route.stationId} />;
+    case 'testCharge':
+      return <TestCharge />;
     case 'xray':
       return <XRay key={route.ref} reference={route.ref} />;
     case 'poster':

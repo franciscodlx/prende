@@ -31,6 +31,7 @@ export type Route =
   | { name: 'stationEditor'; stationId: string | null }
   | { name: 'poster'; stationId: string }
   | { name: 'xray'; ref: string }
+  | { name: 'testCharge' }
   | { name: 'notFound' };
 
 const STATION = '([a-z0-9][a-z0-9-]{1,39})';
@@ -38,6 +39,7 @@ const STATION = '([a-z0-9][a-z0-9-]{1,39})';
 export function matchRoute(path: string): Route {
   if (path === '/' || path === '') return { name: 'home' };
   if (path === '/operador') return { name: 'operator' };
+  if (path === '/operador/prueba') return { name: 'testCharge' };
   if (path === '/operador/maquinas/nueva') return { name: 'stationEditor', stationId: null };
   let e = new RegExp(`^/operador/maquinas/${STATION}/?$`).exec(path);
   if (e?.[1]) return { name: 'stationEditor', stationId: e[1] };

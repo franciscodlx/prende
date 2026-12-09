@@ -11,6 +11,8 @@ import { PHOTO_MAX_BYTES } from '../../domain/photo.js';
 import type { HandlePaymentNotification } from '../../application/use-cases/handle-payment-notification.js';
 import type { GetPaymentDiagnostics } from '../../application/use-cases/payment-diagnostics.js';
 import type { GetPaymentTrace } from '../../application/use-cases/payment-trace.js';
+import type { RunPreflight } from '../../application/use-cases/preflight.js';
+import { InvalidSignatureError } from '../../application/errors.js';
 import type { GetPurchaseView, ListActivations, ListStations } from '../../application/use-cases/views.js';
 import type { DeviceCommand } from '../../domain/device-command.js';
 import type { DomainEvent } from '../../domain/events.js';
@@ -47,6 +49,7 @@ export interface HttpDeps {
   reconcile: () => Promise<{ checked: number; applied: number; failed: number }>;
   diagnostics: GetPaymentDiagnostics;
   paymentTrace: GetPaymentTrace;
+  preflight: RunPreflight;
   device: DeviceProtocol;
   photos: PhotoBooth;
   manageStations: ManageStations;
@@ -124,7 +127,14 @@ export function createHttpApp(deps: HttpDeps): Express {
   // ── Webhook de Pey: cuerpo CRUDO (la firma se calcula sobre los bytes exactos) ──
   app.post('/webhooks/pey', express.raw({ type: '*/*', limit: '256kb' }), async (req, res) => {
     const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
-    const result = await deps.handleNotification.execute(raw, headersOf(req));
+    let result;
+    try {
+      result = await deps.handleNotification.execute(raw, headersOf(req));
+    } catch (error) {
+      // Aviso con firma inválida: no se procesa, pero la prueba de $1 debe poder decir por qué (ADR 0015).
+      if (error instanceof InvalidSignatureError) deps.diagnostics.recordRejected(new Date(), error.message);
+      throw error;
+    }
     deps.logger.info({ outcome: result.outcome, purchaseId: result.purchaseId }, 'webhook de Pey procesado');
     if (result.outcome === 'unconfirmed') {
       // Pey aún no da el cargo como pagado: pedimos reintento en lugar de encender la máquina.
@@ -298,6 +308,11 @@ export function createHttpApp(deps: HttpDeps): Express {
   // Rayos X de una compra: por id o por la referencia del recibo (ADR 0014).
   app.get('/api/admin/trace/:ref', admin, (req, res) => {
     res.json(deps.paymentTrace.execute(String(req.params['ref']).trim()));
+  });
+
+  // Prueba de $1 guiada: revisión de la configuración sin exponer secretos (ADR 0015).
+  app.get('/api/admin/preflight', admin, async (_req, res) => {
+    res.json(await deps.preflight.execute());
   });
 
   app.get('/api/admin/attention', admin, (_req, res) => {
