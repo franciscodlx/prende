@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ADMIN, boot, buy, connectDevice, type Ctx, device, pay } from './helpers.js';
+import { ADMIN, boot, buy, connectDevice, type Ctx, device, manualClock, pay } from './helpers.js';
 
 interface Line {
   title: string;
@@ -93,6 +93,23 @@ describe('Avisos con firma inválida (iteración 10)', () => {
     const pre = await request(ctx.app).get('/api/admin/preflight').set('Authorization', `Bearer ${ADMIN}`);
     expect(pre.body).toMatchObject({ mode: 'simulator', ready: false });
     expect(pre.body.checks.find((c: { id: string }) => c.id === 'signatures').status).toBe('bad');
+    ctx.close();
+  });
+});
+
+describe('Retención del diario (iteración 12)', () => {
+  it('borra lo vencido y conserva lo reciente', async () => {
+    const clock = manualClock();
+    const ctx = boot({ TRACE_RETENTION_DAYS: '30', REQUIRE_ONLINE_DEVICE: 'false' }, clock);
+    const old = (await buy(ctx.app, { stationId: 'imprime', offerId: 'bn-10' })).body.purchase;
+    clock.advance(31 * 86_400_000);
+    const recent = (await buy(ctx.app, { stationId: 'imprime', offerId: 'bn-10' })).body.purchase;
+    expect(ctx.purgeTrace()).toBe(1);
+    const lines = async (id: string) =>
+      (await request(ctx.app).get(`/api/admin/trace/${id}`).set('Authorization', `Bearer ${ADMIN}`)).body
+        .lines;
+    expect(await lines(old.id)).toEqual([]);
+    expect(await lines(recent.id)).toHaveLength(1);
     ctx.close();
   });
 });

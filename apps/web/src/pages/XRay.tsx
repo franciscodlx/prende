@@ -70,7 +70,7 @@ function Trace({ reference }: { reference: string }) {
   }, [loadedId, missing]);
 
   useEventSource(
-    view ? api.operatorStreamUrl() : null,
+    view ? api.operatorStream : null,
     {
       domain: (data) => {
         if ((data as { purchaseId?: string }).purchaseId === view?.purchase.id) load();

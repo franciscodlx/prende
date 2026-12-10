@@ -66,7 +66,7 @@ function Dashboard() {
   }, [reject]);
 
   useEventSource(
-    activations === null ? null : api.operatorStreamUrl(),
+    activations === null ? null : api.operatorStream,
     {
       activations: (data) => {
         setActivations(data as ActivationView[]);

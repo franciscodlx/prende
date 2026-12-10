@@ -28,5 +28,6 @@ por sesión. Guía: `README.md`. Arquitectura: `docs/ARCHITECTURE.md`. Decisione
 - Rayos X (ADR 0014): todo paso nuevo del flujo de pago que no sea `DomainEvent` se anota con `PaymentTrace.record` y se describe en `GetPaymentTrace` (con su barrera). El diario explica; nunca decidas nada leyéndolo.
 - Prueba de $1 (ADR 0015): `RunPreflight` recibe solo la forma de la configuración (booleans/URL), nunca valores de secretos; mantenlo así. La comprobación de la API key es una consulta sin cargo (`getTransaction` de un id inexistente). La causa de una falla la decide `diagnose()` en `apps/web/src/lib/test-charge.ts`.
 - Atoradas (ADR 0016): dar por fallida SIEMPRE cancela las órdenes pendientes (`cancelPendingFor`) en la misma UoW; un ack de una orden `CANCELLED` no enciende nada. En E2E `STUCK_AFTER_SECONDS=10` y las pruebas con máquina que se cae usan `freshPrinter()`.
+- Streams (ADR 0017): ningún token en URLs. Streams autenticados = boleto de un solo uso (`StreamTickets`) o encabezado; en la web usa `useEventSource(api.operatorStream | api.machineStream(...))`.
 - Pruebas: los servidores de integración escuchan en `127.0.0.1` (en `::` macOS dejaba que otro proceso robara el puerto: 404/400 intermitentes). `audit()` en E2E también falla si la página se desborda de lado.
 - better-sqlite3 fijado en 12.4.1 (13.x truena con Node 22.12 en macOS).

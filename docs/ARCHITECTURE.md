@@ -130,6 +130,15 @@ Todo lo anterior ocurre dentro de una transacción `BEGIN IMMEDIATE`; los evento
   `outbox.cancelPendingFor` (orden `CANCELLED`, que `pendingFor` ya no entrega y cuyo ack tardío no
   enciende nada) + `line.advance`. ADR 0016.
 
+## Cierre (iteración 12)
+
+- `bearerOf` lee solo el encabezado `Authorization`. Los streams SSE del operador y de la máquina en el
+  navegador piden un boleto (`POST /api/admin/stream-ticket`, `POST /api/devices/:id/stream-ticket`,
+  con el token en el encabezado) y abren `?ticket=`. El boleto es de un solo uso, dura 60 s y tiene
+  alcance (`admin` o `device:<id>`). `useEventSource` pide uno nuevo en cada reconexión. El agente
+  sigue usando el encabezado.
+- `TRACE_RETENTION_DAYS` (30): el barrido horario de fotos también purga `purchase_trace`. ADR 0017.
+
 ## Despliegue
 
 ```

@@ -29,12 +29,14 @@ const logger = pino({
   ],
 });
 
-const { app, db, reconcile, photos, line } = buildContainer(config, logger);
+const { app, db, reconcile, photos, line, purgeTrace } = buildContainer(config, logger);
 
 // Las tiras de la cabina se borran solas (ADR 0009): al arrancar y cada hora.
 const purgePhotos = () => {
   const deleted = photos.purgeExpired();
   if (deleted > 0) logger.info({ deleted }, 'tiras de retratos vencidas borradas');
+  const lines = purgeTrace();
+  if (lines > 0) logger.info({ lines }, 'diario de rayos X vencido borrado');
 };
 purgePhotos();
 const photoTimer = setInterval(purgePhotos, 3_600_000);

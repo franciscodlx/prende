@@ -33,6 +33,7 @@ import {
 } from './schemas.js';
 import { FixedWindowLimiter, limitPerClient } from './rate-limit.js';
 import { openSse } from './sse.js';
+import { StreamTickets } from './stream-tickets.js';
 
 export type SimulatePayment = (input: {
   purchaseId: string;
@@ -87,6 +88,7 @@ const toWire = (c: DeviceCommand) => ({
 export function createHttpApp(deps: HttpDeps): Express {
   const app = express();
   const admin = requireAdmin(deps.adminToken, new FixedWindowLimiter(deps.limits.adminFailures, 15 * 60_000));
+  const tickets = new StreamTickets();
   const purchaseLimit = limitPerClient(
     new FixedWindowLimiter(deps.limits.purchasesPerClientPerMinute, 60_000),
     'Demasiados cobros desde este dispositivo. Espera un minuto.',
@@ -206,10 +208,18 @@ export function createHttpApp(deps: HttpDeps): Express {
     });
   });
 
-  // ── Máquina: token propio de su estación (Bearer o ?token=) ──
-  app.get('/api/devices/:stationId/stream', (req, res) => {
+  // ── Máquina: token propio de su estación (Bearer) o boleto de un solo uso (navegador) ──
+  app.post('/api/devices/:stationId/stream-ticket', (req, res) => {
     const { stationId } = req.params;
     deps.device.authenticate(stationId, bearerOf(req));
+    res.json({ ticket: tickets.issue(`device:${stationId}`) });
+  });
+
+  app.get('/api/devices/:stationId/stream', (req, res) => {
+    const { stationId } = req.params;
+    if (!tickets.redeem(req.query['ticket'], `device:${stationId}`)) {
+      deps.device.authenticate(stationId, bearerOf(req));
+    }
     const leave = deps.presence.connect(stationId);
     let unsubscribe = () => undefined as unknown;
     const send = openSse(req, res, () => {
@@ -344,15 +354,26 @@ export function createHttpApp(deps: HttpDeps): Express {
     res.json(deps.sales.execute(new Date(q.from), new Date(q.to)));
   });
 
-  app.get('/api/admin/stream', admin, (req, res) => {
-    let unsubscribe = () => undefined as unknown;
-    const send = openSse(req, res, () => unsubscribe());
-    send('activations', deps.listActivations.execute());
-    unsubscribe = deps.events.subscribe((event) => {
-      send('domain', redactForPublic(event));
-      send('activations', deps.listActivations.execute());
-    });
+  app.post('/api/admin/stream-ticket', admin, (_req, res) => {
+    res.json({ ticket: tickets.issue('admin') });
   });
+
+  app.get(
+    '/api/admin/stream',
+    (req, res, next) => {
+      if (tickets.redeem(req.query['ticket'], 'admin')) next();
+      else admin(req, res, next);
+    },
+    (req, res) => {
+      let unsubscribe = () => undefined as unknown;
+      const send = openSse(req, res, () => unsubscribe());
+      send('activations', deps.listActivations.execute());
+      unsubscribe = deps.events.subscribe((event) => {
+        send('domain', redactForPublic(event));
+        send('activations', deps.listActivations.execute());
+      });
+    },
+  );
 
   // ── Diagnóstico: ¿están llegando las notificaciones del banco? ──
   app.get('/api/ops/payments', admin, (_req, res) => {

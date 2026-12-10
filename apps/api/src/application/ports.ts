@@ -111,6 +111,8 @@ export interface TraceEntry {
 export interface PaymentTrace {
   record(entry: TraceEntry): void;
   list(purchaseId: string): TraceEntry[];
+  /** Borra lo anterior a `before` (retención, ADR 0017). Devuelve cuántas líneas. */
+  purgeBefore(before: Date): number;
 }
 
 /** Bandeja de entrada de webhooks: deduplica entregas por su webhook-id. */

@@ -225,8 +225,12 @@ function PushMachine({
   );
 
   useEventSource(
-    rejected ? null : api.machineStreamUrl(station.id, token),
+    rejected ? null : api.machineStream(station.id, token),
     {
+      // El token de la estación ya no sirve (se regeneró o se olvidó): se pide otra vez.
+      unauthorized: () => {
+        setRejected(true);
+      },
       command: (data) => {
         // En serie: dos órdenes seguidas no se pisan.
         queue.current = queue.current

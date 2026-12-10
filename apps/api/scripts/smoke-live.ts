@@ -115,7 +115,11 @@ if (!token) {
   console.log('\n(Sin ADMIN_TOKEN: se omiten SSE, canal de máquinas y entregas recientes)');
 } else if (await tokenAccepted()) {
   await check('SSE de pantallas atraviesa el túnel sin buffer (primer evento < 5 s)', async () => {
-    const r = await firstSseChunk(`${base}/api/admin/stream?token=${encodeURIComponent(token)}`);
+    // Como el navegador: boleto de un solo uso por encabezado y luego el stream con ?ticket= (ADR 0017).
+    const issued = await fetch(`${base}/api/admin/stream-ticket`, { method: 'POST', headers: admin });
+    if (!issued.ok) return [false, `boleto: HTTP ${issued.status}`];
+    const { ticket } = (await issued.json()) as { ticket: string };
+    const r = await firstSseChunk(`${base}/api/admin/stream?ticket=${encodeURIComponent(ticket)}`);
     return [r.text.includes('event: activations'), r.status === 200 ? `${r.ms} ms` : `HTTP ${r.status}`];
   });
 

@@ -13,6 +13,23 @@ Un solo motor cubre los cinco casos del reto, porque son la misma idea con otra 
 | 09 Casillero de recogida | `casillero-a` | una apertura          | orden al relé de la puerta                |
 | 10 Acceso por sesión     | `cowork`      | entradas              | código de 6 dígitos que valida la entrada |
 
+## Para el jurado: dónde se ve cada criterio
+
+En vivo: **https://prende.franciscodlx.dev** (kiosco: `/k/imprime`; operador: `/operador`). Guion de 3
+minutos con dos celulares: [docs/DEMO.md](docs/DEMO.md).
+
+| Lo que pide el reto                                  | Dónde se comprueba                                                                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Una pantalla, un cobro y una acción comprobable      | Kiosco `/k/:máquina` → recibo en vivo `/r/:id` → la máquina (`/m/:máquina` o el agente) enciende                                                        |
+| Confirmar el pago en el servidor                     | Firma Standard Webhooks + `GET /transaction` antes de encender; se ve como «Pey confirmó el cargo» en **Rayos X** (`/operador/rayos-x/:referencia`)     |
+| No cumplir dos veces el mismo cargo                  | `pnpm demo`: 3 avisos del banco → 1 orden. En Rayos X: «2 repeticiones detenidas» y qué barrera las detuvo. Pruebas: `activation-flow`, `payment-trace` |
+| Probar las notificaciones del banco antes de la demo | **Prueba de $1 guiada** (`/operador/prueba`): revisa la configuración, cobra $1, cronometra el aviso y diagnostica si falla                             |
+| El pago enciende una máquina, un acceso o un tiempo  | Los cinco casos en un motor (tabla de arriba); celulares como máquinas (cámara, linterna, lector de QR)                                                 |
+| Accesible y fácil                                    | WCAG 2.2 AA con axe en cada E2E (claro/oscuro, escritorio/celular), voz, teclado, avisos en vivo                                                        |
+
+Calidad: pruebas unitarias y de integración (Vitest), E2E con Playwright + axe, husky + commitlint, 17
+ADRs, arquitectura limpia verificada por ESLint, imagen Docker endurecida y CI.
+
 ## Lo que lo hace distinto
 
 - **Confirmado en el servidor, cumplido una sola vez.** Firma Standard Webhooks sobre el cuerpo crudo,
@@ -189,9 +206,18 @@ abierta. Guía paso a paso en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
     ADR 0016.
 
+12. ✅ **Cierre**:
+    - los streams ya no llevan el token del operador ni el de la máquina en la URL, sino un **boleto de
+      un solo uso** (60 s);
+    - el diario de rayos X se borra solo a los 30 días;
+    - la sección «Para el jurado» une cada criterio del reto con dónde se comprueba.
+
+    ADR 0017.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Despliegue en el homelab](docs/DESPLIEGUE.md)
 - [Demo con dos celulares](docs/DEMO.md)
+- [Pitch para el jurado](docs/PITCH.md): guion cronometrado de 3 min y 1 min, presentaciones y preguntas probables
 - [Decisiones (ADR)](docs/adr/)

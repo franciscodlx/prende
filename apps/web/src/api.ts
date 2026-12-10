@@ -284,7 +284,14 @@ export const api = {
     }),
   sales: (from: string, to: string) =>
     request<SalesReportView>(`/api/admin/sales?from=${enc(from)}&to=${enc(to)}`, { admin: true }),
-  operatorStreamUrl: () => `/api/admin/stream?token=${enc(session.token() ?? '')}`,
+  /** Stream del operador con boleto de un solo uso: el token nunca va en la URL (ADR 0017). */
+  operatorStream: async () => {
+    const { ticket } = await request<{ ticket: string }>('/api/admin/stream-ticket', {
+      method: 'POST',
+      admin: true,
+    });
+    return `/api/admin/stream?ticket=${enc(ticket)}`;
+  },
   paymentDiagnostics: () => request<PaymentDiagnostics>('/api/ops/payments', { admin: true }),
   preflight: () => request<PreflightReport>('/api/admin/preflight', { admin: true }),
   reconcile: () =>
@@ -294,8 +301,14 @@ export const api = {
     }),
 
   // Máquina (token de su estación)
-  machineStreamUrl: (stationId: string, token: string) =>
-    `/api/devices/${enc(stationId)}/stream?token=${enc(token)}`,
+  /** Stream de la máquina con boleto de un solo uso, pedido con su token en el encabezado (ADR 0017). */
+  machineStream: (stationId: string, token: string) => async () => {
+    const { ticket } = await request<{ ticket: string }>(`/api/devices/${enc(stationId)}/stream-ticket`, {
+      method: 'POST',
+      bearer: token,
+    });
+    return `/api/devices/${enc(stationId)}/stream?ticket=${enc(ticket)}`;
+  },
   ack: (stationId: string, token: string, commandId: string, result: 'ok' | 'failed', detail?: string) =>
     request<{ duplicate: boolean }>(`/api/devices/${enc(stationId)}/commands/${enc(commandId)}/ack`, {
       method: 'POST',

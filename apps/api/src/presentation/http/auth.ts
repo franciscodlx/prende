@@ -5,8 +5,7 @@ import { clientKey, type FixedWindowLimiter, tooMany } from './rate-limit.js';
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
 /**
- * Rutas del operador: Bearer ADMIN_TOKEN. EventSource no manda encabezados, así que los
- * streams aceptan ?token= (solo por HTTPS a través del túnel).
+ * Rutas del operador: Bearer ADMIN_TOKEN (los streams, con boleto: ADR 0017).
  */
 export function requireAdmin(adminToken: string, failures?: FixedWindowLimiter) {
   const expected = digest(adminToken);
@@ -27,9 +26,11 @@ export function requireAdmin(adminToken: string, failures?: FixedWindowLimiter) 
   };
 }
 
-/** Token de la petición: encabezado Bearer o ?token= (EventSource no manda encabezados). */
+/**
+ * Token de la petición: SOLO el encabezado Authorization: Bearer. Los streams SSE (EventSource no manda
+ * encabezados) usan boletos de un solo uso, nunca el token en la URL (ADR 0017).
+ */
 export function bearerOf(req: Request): string | undefined {
   const header = req.get('authorization');
-  if (header?.startsWith('Bearer ')) return header.slice('Bearer '.length);
-  return typeof req.query['token'] === 'string' ? req.query['token'] : undefined;
+  return header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined;
 }

@@ -454,6 +454,10 @@ export class SqlitePaymentTrace implements PaymentTrace {
       .run(entry.purchaseId, entry.at.toISOString(), entry.step, JSON.stringify(entry.data));
   }
 
+  purgeBefore(before: Date): number {
+    return this.db.prepare('DELETE FROM purchase_trace WHERE at < ?').run(before.toISOString()).changes;
+  }
+
   list(purchaseId: string): TraceEntry[] {
     const rows = this.db
       .prepare('SELECT purchase_id, at, step, data FROM purchase_trace WHERE purchase_id = ? ORDER BY id')

@@ -254,5 +254,21 @@ export function buildContainer(config: AppConfig, logger: Logger, overrides: Con
     ...(config.webDist ? { staticDir: config.webDist } : {}),
   });
 
-  return { app, db, bus, signer, simulator, deviceAuth, catalog, photos, line, reconcile: runReconcile };
+  // Retención del diario de rayos X (ADR 0017): el diario explica, no es la fuente de verdad.
+  const purgeTrace = () =>
+    trace.purgeBefore(new Date(clock.now().getTime() - config.traceRetentionDays * 86_400_000));
+
+  return {
+    app,
+    db,
+    bus,
+    signer,
+    simulator,
+    deviceAuth,
+    catalog,
+    photos,
+    line,
+    purgeTrace,
+    reconcile: runReconcile,
+  };
 }
